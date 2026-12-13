@@ -14,6 +14,8 @@ export const GAMES = [
     { id: "sight-reading", title: "Sight reading" },
     { id: "scales", title: "Scales" },
     { id: "chords", title: "Chords" },
+    { id: "intervals", title: "Intervals" },
+    { id: "ear-training", title: "Ear training" },
 ];
 
 export const THEMES = {

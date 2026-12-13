@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-game="ear-training">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="../shared/boot.js"></script>
+    <title>Ear training</title>
+    <link rel="stylesheet" href="../common.css">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="js/main.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <a class="back" href="../">&larr; All games</a>
+        <h1>Ear training</h1>
+        <button id="toggle-settings" class="btn" type="button" aria-pressed="true">Settings</button>
+    </header>
+
+    <div class="layout">
+        <section class="stage card">
+            <p id="error-unsupported" class="alert" hidden>The browser gives no MIDI access. Open the page from localhost.</p>
+            <p id="error-no-input" class="alert" hidden>No MIDI input is connected. Connect the keyboard.</p>
+
+            <div class="task"><span class="symbol" id="name"></span></div>
+            <svg id="staff" class="staff interval-staff" role="img"></svg>
+            <p class="tones" id="tones"></p>
+            <div class="listen-row"><button id="listen" class="btn" type="button">Listen</button></div>
+            <p class="hint">Listen to the interval. Choose its name.</p>
+            <div class="answers" id="answers"></div>
+            <div id="keyboard" class="keyboard"></div>
+
+            <div class="stats">
+                <div class="stat"><span class="value" id="hits"></span><span class="label">Hits</span></div>
+                <div class="stat"><span class="value" id="misses"></span><span class="label">Misses</span></div>
+                <div class="stat"><span class="value" id="avg"></span><span class="label">Average time</span></div>
+            </div>
+        </section>
+
+        <aside id="settings" class="settings card">
+            <div class="field" id="midi-field">
+                <div class="field-head"><span class="field-label">MIDI input</span><button type="button" class="use-global" hidden>Use global</button></div>
+                <select id="midi-input" class="select"></select>
+            </div>
+
+            <div class="field">
+                <span class="field-label">Largest interval</span>
+                <div class="seg" id="largest">
+                    <button type="button" data-value="third">third</button>
+                    <button type="button" data-value="fifth">fifth</button>
+                    <button type="button" data-value="octave">octave</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <span class="field-label">Direction</span>
+                <div class="seg" id="direction">
+                    <button type="button" data-value="up">up</button>
+                    <button type="button" data-value="down">down</button>
+                    <button type="button" data-value="both">both</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <span class="field-label">Clef</span>
+                <div class="seg" id="clef">
+                    <button type="button" data-value="treble">treble</button>
+                    <button type="button" data-value="bass">bass</button>
+                    <button type="button" data-value="both">both</button>
+                </div>
+            </div>
+
+            <div class="field" id="names-field">
+                <div class="field-head"><span class="field-label">Note names</span><button type="button" class="use-global" hidden>Use global</button></div>
+                <div class="seg" id="names">
+                    <button type="button" data-value="en">English (C4)</button>
+                    <button type="button" data-value="pl">Polish (c1)</button>
+                </div>
+            </div>
+
+            <div class="panel-actions">
+                <button id="reset" class="btn subtle" type="button">Reset statistics</button>
+                <a class="btn quiet" href="../settings/?game=ear-training">Appearance</a>
+            </div>
+        </aside>
+    </div>
+</body>
+</html>

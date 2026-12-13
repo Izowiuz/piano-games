@@ -3,7 +3,8 @@
 //
 // The piano plays recorded samples (sounds/piano, Salamander Grand Piano,
 // CC BY 3.0): one every minor third, the notes between them pitch-shifted.
-// Until the samples are loaded, a piano-like synth plays instead.
+// The samples load when the page opens. Until then, a piano-like synth plays
+// a key of the on-screen keyboard. playNotes() waits for its samples.
 //
 // Browsers start audio only after a click or a key press on the page; a MIDI
 // key does not count. So the AudioContext starts on the first pointer or
@@ -23,7 +24,6 @@ function unlock() {
         out.attack.value = 0.003;
         out.release.value = 0.25;
         out.connect(ctx.destination);
-        loadSamples();
     }
     if (ctx.state === "suspended") ctx.resume();
 }
@@ -38,16 +38,22 @@ const SAMPLE_GAIN = 0.9;
 const SAMPLE_DAMP_TAU = 0.08;  // seconds: the damper after a key release
 const samples = new Map();     // midi of the recorded note -> AudioBuffer
 
-function loadSamples() {
-    SAMPLE_NAMES.forEach((name, i) => {
-        const url = new URL(`../sounds/piano/${name}.mp3`, import.meta.url);
-        fetch(url)
-            .then((r) => r.arrayBuffer())
-            .then((data) => ctx.decodeAudioData(data))
-            .then((buffer) => samples.set(SAMPLE_LO + 3 * i, shorten(buffer)))
-            .catch(() => { /* the synth plays this note */ });
-    });
-}
+const SAMPLE_WAIT_MS = 3000;   // playNotes() waits this long for its samples at most
+
+// The files download and decode at once. An OfflineAudioContext decodes
+// without a click on the page; its buffers play in any AudioContext.
+// loaded[i]: a promise of sample i, or of null when it does not load.
+const decoder = new OfflineAudioContext(1, 1, 44100);
+const loaded = SAMPLE_NAMES.map((name, i) =>
+    fetch(new URL(`../sounds/piano/${name}.mp3`, import.meta.url))
+        .then((r) => r.arrayBuffer())
+        .then((data) => decoder.decodeAudioData(data))
+        .then((buffer) => {
+            const mono = shorten(buffer);
+            samples.set(SAMPLE_LO + 3 * i, mono);
+            return mono;
+        })
+        .catch(() => null));   // the synth plays this note
 
 // A sample in mono, at most SAMPLE_MAX seconds, the last SAMPLE_FADE seconds
 // faded out. The recordings ring up to 25 s: whole and in stereo they would
@@ -58,7 +64,7 @@ const SAMPLE_FADE = 1.5;
 function shorten(buffer) {
     const rate = buffer.sampleRate;
     const length = Math.min(buffer.length, Math.round(SAMPLE_MAX * rate));
-    const mono = ctx.createBuffer(1, length, rate);
+    const mono = new AudioBuffer({ numberOfChannels: 1, length, sampleRate: rate });
     const dst = mono.getChannelData(0);
     const chans = [];
     for (let c = 0; c < buffer.numberOfChannels; c++) chans.push(buffer.getChannelData(c));
@@ -74,10 +80,12 @@ function shorten(buffer) {
     return mono;
 }
 
+// The index of the recorded note nearest to midi.
+const sampleIndex = (midi) => Math.max(0, Math.min(SAMPLE_NAMES.length - 1, Math.round((midi - SAMPLE_LO) / 3)));
+
 // The recorded note nearest to midi, or null while it is not loaded.
 function sampleFor(midi) {
-    const i = Math.max(0, Math.min(SAMPLE_NAMES.length - 1, Math.round((midi - SAMPLE_LO) / 3)));
-    const root = SAMPLE_LO + 3 * i;
+    const root = SAMPLE_LO + 3 * sampleIndex(midi);
     const buffer = samples.get(root);
     return buffer ? { buffer, root } : null;
 }
@@ -239,4 +247,40 @@ export function noteOff(midi) {
     if (!v) return;
     voices.delete(midi);
     damp(v, ctx.currentTime);
+}
+
+// True when sounds can play now (after a click or a key press on the page).
+export function audioRunning() {
+    return ctx?.state === "running";
+}
+
+// Notes that play by themselves, e.g. a task of a game: [{midi, delay,
+// length}]. Each starts `delay` seconds after the first and is damped after
+// `length` seconds. They play also with the setting "Keyboard sound" off.
+// They wait until their samples are loaded (SAMPLE_WAIT_MS at most), so one
+// note never sounds as a sample and the next as the synth. A new call damps
+// the notes of the call before it and cancels them if they still wait, so
+// two calls never sound over each other. Silent until the page gets a click
+// or a key press; a click that calls it is such an event.
+let playing = { voices: [], cancelled: false };   // the notes of the last call
+
+export function playNotes(notes) {
+    unlock();
+    playing.cancelled = true;
+    for (const voice of playing.voices) damp(voice, ctx.currentTime);
+    const mine = { voices: [], cancelled: false };
+    playing = mine;
+    const ready = Promise.all(notes.map((n) => loaded[sampleIndex(n.midi)]));
+    const timeout = new Promise((resolve) => setTimeout(resolve, SAMPLE_WAIT_MS));
+    return Promise.race([ready, timeout]).then(() => {
+        if (mine.cancelled) return;
+        const t0 = ctx.currentTime;
+        for (const { midi, delay = 0, length = 1 } of notes) {
+            const t = t0 + delay;
+            const sample = sampleFor(midi);
+            const voice = sample ? startSample(sample, midi, t) : startVoice(midi, t);
+            damp(voice, t + length);
+            mine.voices.push(voice);
+        }
+    });
 }
