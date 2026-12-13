@@ -1,0 +1,136 @@
+// Settings shared by all games: global values and per-game overrides.
+//
+// Storage: { global: {key: value}, games: {gameId: {key: value}} }.
+// Only changed keys are stored. A game uses DEFAULTS, then global, then its own
+// overrides. A color with no stored value comes from the active theme.
+
+const STORE_KEY = "piano-games-settings-v1";
+// The CSS variables per scope, ready for shared/boot.js: {global|gameId: {--name: value}}.
+const CSS_KEY = "piano-games-css-v1";
+const CHANGE_EVENT = "piano-games-settings";
+
+export const GAMES = [
+    { id: "note-trainer", title: "Note trainer" },
+    { id: "sight-reading", title: "Sight reading" },
+    { id: "scales", title: "Scales" },
+    { id: "chords", title: "Chords" },
+];
+
+export const THEMES = {
+    light: {
+        bg: "#f4f1ea", card: "#fffdf9", ink: "#1f1d1a", muted: "#77716a", line: "#e4ded3",
+        accent: "#2f5d62", note: "#1f1d1a", current: "#2f5d62", hit: "#1f8a3b", wrong: "#c62828",
+        cursorColor: "#2f5d62",
+    },
+    dark: {
+        bg: "#1a1c1e", card: "#24272a", ink: "#e8e4dc", muted: "#9a948b", line: "#3a3e42",
+        accent: "#6fb3b8", note: "#e8e4dc", current: "#6fb3b8", hit: "#4cc46a", wrong: "#ef5350",
+        cursorColor: "#6fb3b8",
+    },
+};
+
+// The colors a user can change. The others (ink, muted, line) follow the theme.
+export const COLOR_KEYS = ["accent", "bg", "card", "note", "current", "hit", "wrong", "cursorColor"];
+
+export const DEFAULTS = {
+    language: "en",            // a key of STRINGS in strings.js, or "en"
+    names: "en",
+    midiInput: null,
+    wrongSound: "off",       // "on" or "off"
+    onScreenKeyboard: "on",  // "on" or "off"
+    keyLabels: "c",          // "off", "c" (C keys only) or "all"
+    keyboardSound: "on",     // "on" or "off": the synth for clicks on the on-screen keyboard
+    theme: "light",
+    cursorOpacity: 0.35,
+    cursorWidth: 3,          // staff units: 10 = one staff space
+    staffSize: 100,          // percent of the stage width
+    staffLineWidth: 1.3,     // staff units
+};
+
+// Keys that "Reset appearance" removes.
+export const APPEARANCE_KEYS = ["theme", ...COLOR_KEYS, "cursorOpacity", "cursorWidth", "staffSize", "staffLineWidth"];
+
+function read() {
+    try {
+        const d = JSON.parse(localStorage.getItem(STORE_KEY)) ?? {};
+        return { global: d.global ?? {}, games: d.games ?? {} };
+    } catch {
+        return { global: {}, games: {} };
+    }
+}
+
+function write(data) {
+    localStorage.setItem(STORE_KEY, JSON.stringify(data));
+    const css = { global: cssVars(effective()) };
+    for (const g of GAMES) css[g.id] = cssVars(effective(g.id));
+    localStorage.setItem(CSS_KEY, JSON.stringify(css));
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+// scope: "global" or a game id.
+function bucket(data, scope) {
+    if (scope === "global") return data.global;
+    return (data.games[scope] ??= {});
+}
+
+// The values a game uses, colors resolved. gameId null: the global values.
+export function effective(gameId = null) {
+    const data = read();
+    const v = { ...DEFAULTS, ...data.global, ...(gameId ? data.games[gameId] : {}) };
+    const theme = THEMES[v.theme] ?? THEMES.light;
+    for (const [k, c] of Object.entries(theme)) v[k] ??= c;
+    return v;
+}
+
+export function isOverridden(gameId, key) {
+    return Object.hasOwn(read().games[gameId] ?? {}, key);
+}
+
+export function set(scope, key, value) {
+    const data = read();
+    bucket(data, scope)[key] = value;
+    write(data);
+}
+
+export function clear(scope, keys) {
+    const data = read();
+    const b = bucket(data, scope);
+    for (const k of [].concat(keys)) delete b[k];
+    write(data);
+}
+
+// cb runs after a change on this page or in another tab.
+export function onChange(cb) {
+    window.addEventListener(CHANGE_EVENT, cb);
+    window.addEventListener("storage", (e) => { if (e.key === STORE_KEY) cb(); });
+}
+
+// The CSS variables of common.css for the values v.
+function cssVars(v) {
+    const css = {};
+    for (const k of ["bg", "card", "ink", "muted", "line", "accent", "note", "current", "hit", "wrong"]) {
+        css["--" + k] = v[k];
+    }
+    // Tints for soft backgrounds, mixed here so they follow the scope's own colors.
+    css["--accent-soft"] = `color-mix(in srgb, ${v.accent} 15%, ${v.card})`;
+    css["--wrong-soft"] = `color-mix(in srgb, ${v.wrong} 12%, ${v.card})`;
+    css["--cursor-color"] = v.cursorColor;
+    css["--cursor-opacity"] = String(v.cursorOpacity);
+    css["--cursor-width"] = String(v.cursorWidth);
+    css["--staff-scale"] = String(v.staffSize / 100);
+    css["--staff-line"] = String(v.staffLineWidth);
+    css["color-scheme"] = v.theme === "dark" ? "dark" : "light";
+    return css;
+}
+
+// Sets the CSS variables of common.css on el (the page root by default).
+export function applyAppearance(v, el = document.documentElement) {
+    for (const [k, value] of Object.entries(cssVars(v))) el.style.setProperty(k, value);
+}
+
+// For a game page: apply the game's appearance now and after every change.
+export function useAppearance(gameId) {
+    const apply = () => applyAppearance(effective(gameId));
+    apply();
+    onChange(apply);
+}

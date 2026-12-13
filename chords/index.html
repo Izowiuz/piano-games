@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-game="chords">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="../shared/boot.js"></script>
+    <title>Chords</title>
+    <link rel="stylesheet" href="../common.css">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="js/main.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <a class="back" href="../">&larr; All games</a>
+        <h1>Chords</h1>
+        <button id="toggle-settings" class="btn" type="button" aria-pressed="true">Settings</button>
+    </header>
+
+    <div class="layout">
+        <section class="stage card">
+            <p id="error-unsupported" class="alert" hidden>The browser gives no MIDI access. Open the page from localhost.</p>
+            <p id="error-no-input" class="alert" hidden>No MIDI input is connected. Connect the keyboard.</p>
+
+            <div class="task" id="task"><span class="symbol" id="symbol"></span><span class="numeral" id="numeral"></span></div>
+            <svg id="staff" class="staff chord-staff" role="img"></svg>
+            <p class="tones" id="tones"></p>
+            <p class="hint">Play all notes of the chord together.</p>
+            <div id="keyboard" class="keyboard"></div>
+
+            <div class="stats">
+                <div class="stat"><span class="value" id="hits"></span><span class="label">Hits</span></div>
+                <div class="stat"><span class="value" id="misses"></span><span class="label">Misses</span></div>
+                <div class="stat"><span class="value" id="avg"></span><span class="label">Average time</span></div>
+            </div>
+        </section>
+
+        <aside id="settings" class="settings card">
+            <div class="field" id="midi-field">
+                <div class="field-head"><span class="field-label">MIDI input</span><button type="button" class="use-global" hidden>Use global</button></div>
+                <select id="midi-input" class="select"></select>
+            </div>
+
+            <div class="field">
+                <span class="field-label">Chord types</span>
+                <div class="seg" id="types">
+                    <button type="button" data-value="basic">major, minor</button>
+                    <button type="button" data-value="triads">all triads</button>
+                    <button type="button" data-value="sevenths">with sevenths</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <span class="field-label">Chords from</span>
+                <div class="seg" id="source">
+                    <button type="button" data-value="key">key</button>
+                    <button type="button" data-value="all">all roots</button>
+                </div>
+            </div>
+
+            <div class="field" id="key-field">
+                <span class="field-label">Key</span>
+                <select id="key" class="select"></select>
+            </div>
+
+            <div class="field" id="minor-field" hidden>
+                <span class="field-label">Minor scale</span>
+                <div class="seg" id="minor">
+                    <button type="button" data-value="natural">natural</button>
+                    <button type="button" data-value="harmonic">harmonic</button>
+                    <button type="button" data-value="melodic">melodic</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <span class="field-label">Inversions</span>
+                <div class="seg" id="inversions">
+                    <button type="button" data-value="off">off</button>
+                    <button type="button" data-value="on">on</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <span class="field-label">Show</span>
+                <div class="seg" id="show">
+                    <button type="button" data-value="symbol">symbol</button>
+                    <button type="button" data-value="staff">staff</button>
+                    <button type="button" data-value="both">both</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <span class="field-label">Keyboard hint</span>
+                <div class="seg" id="hint">
+                    <button type="button" data-value="always">always</button>
+                    <button type="button" data-value="mistake">after a mistake</button>
+                    <button type="button" data-value="off">off</button>
+                </div>
+            </div>
+
+            <div class="field" id="names-field">
+                <div class="field-head"><span class="field-label">Note names</span><button type="button" class="use-global" hidden>Use global</button></div>
+                <div class="seg" id="names">
+                    <button type="button" data-value="en">English (C4)</button>
+                    <button type="button" data-value="pl">Polish (c1)</button>
+                </div>
+            </div>
+
+            <div class="panel-actions">
+                <button id="reset" class="btn subtle" type="button">Reset statistics</button>
+                <a class="btn quiet" href="../settings/?game=chords">Appearance</a>
+            </div>
+        </aside>
+    </div>
+</body>
+</html>

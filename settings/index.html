@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="../shared/boot.js"></script>
+    <title>Settings</title>
+    <link rel="stylesheet" href="../common.css">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="js/main.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <a class="back" href="../">&larr; All games</a>
+        <h1>Settings</h1>
+    </header>
+
+    <main class="page">
+        <section class="card preview-card">
+            <div class="preview-head">
+                <span class="field-label">Preview</span>
+                <button id="reset" class="btn subtle" type="button">Reset appearance</button>
+            </div>
+            <div id="preview" class="preview">
+                <div class="preview-stage">
+                    <svg id="staff" class="staff" role="img"></svg>
+                </div>
+            </div>
+        </section>
+
+        <div class="columns">
+            <section class="card group">
+                <h2 class="card-title">General</h2>
+                <div class="field">
+                    <span class="field-label">Language</span>
+                    <div class="seg" id="language">
+                        <button type="button" data-value="en">English</button>
+                        <button type="button" data-value="pl">Polski</button>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <span class="field-label">Apply to</span>
+                    <select id="scope" class="select"></select>
+                </div>
+
+                <p id="error-unsupported" class="alert" hidden>The browser gives no MIDI access. Open the page from localhost.</p>
+                <p id="error-no-input" class="alert" hidden>No MIDI input is connected. Connect the keyboard.</p>
+
+                <div class="field" data-key="midiInput">
+                    <div class="field-head"><span class="field-label">MIDI input</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <select id="midi-input" class="select"></select>
+                </div>
+
+                <div class="field" data-key="names">
+                    <div class="field-head"><span class="field-label">Note names</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="seg">
+                        <button type="button" data-value="en">English (C4)</button>
+                        <button type="button" data-value="pl">Polish (c1)</button>
+                    </div>
+                </div>
+
+                <div class="field" data-key="wrongSound">
+                    <div class="field-head"><span class="field-label">Wrong note sound</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="seg">
+                        <button type="button" data-value="on">on</button>
+                        <button type="button" data-value="off">off</button>
+                    </div>
+                </div>
+
+                <div class="field" data-key="onScreenKeyboard">
+                    <div class="field-head"><span class="field-label">On-screen keyboard</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="seg">
+                        <button type="button" data-value="on">on</button>
+                        <button type="button" data-value="off">off</button>
+                    </div>
+                </div>
+
+                <div class="field" data-key="keyLabels">
+                    <div class="field-head"><span class="field-label">Key labels</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="seg">
+                        <button type="button" data-value="off">off</button>
+                        <button type="button" data-value="c">C only</button>
+                        <button type="button" data-value="all">all</button>
+                    </div>
+                </div>
+
+                <div class="field" data-key="keyboardSound">
+                    <div class="field-head"><span class="field-label">Keyboard sound</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="seg">
+                        <button type="button" data-value="on">on</button>
+                        <button type="button" data-value="off">off</button>
+                    </div>
+                </div>
+
+                <div class="field" data-key="theme">
+                    <div class="field-head"><span class="field-label">Theme</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="seg">
+                        <button type="button" data-value="light">light</button>
+                        <button type="button" data-value="dark">dark</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card group">
+                <h2 class="card-title">Colors</h2>
+                <div class="color-grid">
+                    <div class="field color-tile" data-key="accent">
+                        <input type="color" aria-label="Accent color">
+                        <span class="field-label">Accent color</span>
+                        <button type="button" class="use-global icon" title="Use global" aria-label="Use global" hidden>&#x21BA;</button>
+                    </div>
+                    <div class="field color-tile" data-key="bg">
+                        <input type="color" aria-label="Background color">
+                        <span class="field-label">Background color</span>
+                        <button type="button" class="use-global icon" title="Use global" aria-label="Use global" hidden>&#x21BA;</button>
+                    </div>
+                    <div class="field color-tile" data-key="card">
+                        <input type="color" aria-label="Card color">
+                        <span class="field-label">Card color</span>
+                        <button type="button" class="use-global icon" title="Use global" aria-label="Use global" hidden>&#x21BA;</button>
+                    </div>
+                    <div class="field color-tile" data-key="note">
+                        <input type="color" aria-label="Note color">
+                        <span class="field-label">Note color</span>
+                        <button type="button" class="use-global icon" title="Use global" aria-label="Use global" hidden>&#x21BA;</button>
+                    </div>
+                    <div class="field color-tile" data-key="current">
+                        <input type="color" aria-label="Current note color">
+                        <span class="field-label">Current note color</span>
+                        <button type="button" class="use-global icon" title="Use global" aria-label="Use global" hidden>&#x21BA;</button>
+                    </div>
+                    <div class="field color-tile" data-key="hit">
+                        <input type="color" aria-label="Hit color">
+                        <span class="field-label">Hit color</span>
+                        <button type="button" class="use-global icon" title="Use global" aria-label="Use global" hidden>&#x21BA;</button>
+                    </div>
+                    <div class="field color-tile" data-key="wrong">
+                        <input type="color" aria-label="Wrong note color">
+                        <span class="field-label">Wrong note color</span>
+                        <button type="button" class="use-global icon" title="Use global" aria-label="Use global" hidden>&#x21BA;</button>
+                    </div>
+                    <div class="field color-tile" data-key="cursorColor">
+                        <input type="color" aria-label="Cursor color">
+                        <span class="field-label">Cursor color</span>
+                        <button type="button" class="use-global icon" title="Use global" aria-label="Use global" hidden>&#x21BA;</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card group">
+                <h2 class="card-title">Cursor and staff</h2>
+                <div class="field" data-key="cursorOpacity">
+                    <div class="field-head"><span class="field-label">Cursor opacity</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="slider"><input type="range" min="0.05" max="1" step="0.05"><b></b></div>
+                </div>
+                <div class="field" data-key="cursorWidth">
+                    <div class="field-head"><span class="field-label">Cursor width</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="slider"><input type="range" min="1" max="12" step="0.5"><b></b></div>
+                </div>
+                <div class="field" data-key="staffSize">
+                    <div class="field-head"><span class="field-label">Staff size</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="slider"><input type="range" min="50" max="100" step="5"><b></b></div>
+                </div>
+                <div class="field" data-key="staffLineWidth">
+                    <div class="field-head"><span class="field-label">Staff line width</span><button type="button" class="use-global" hidden>Use global</button></div>
+                    <div class="slider"><input type="range" min="0.6" max="3" step="0.1"><b></b></div>
+                </div>
+            </section>
+        </div>
+    </main>
+</body>
+</html>

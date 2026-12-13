@@ -1,0 +1,145 @@
+.page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1.5rem 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+/* ---- preview: full width, stays in view while the cards scroll ---- */
+.preview-card {
+    position: sticky;
+    top: 0.75rem;
+    z-index: 1;
+    padding: 1rem 1.25rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+.preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+/* Takes the colors of the chosen scope (applyAppearance on #preview). */
+.preview {
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 1rem;
+}
+.preview-stage {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 0.5rem 1rem;
+}
+/* A fixed width, so "Staff size" shows in the preview too. */
+.preview .staff {
+    width: calc(520px * var(--staff-scale));
+    max-width: 100%;
+    max-height: none;
+}
+
+/* ---- cards ---- */
+.columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.25rem;
+    align-items: start;
+}
+.group {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+}
+.card-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.alert {
+    margin: 0;
+    background: var(--wrong-soft);
+    color: var(--wrong);
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px;
+}
+
+/* ---- colors: round swatches in a grid ---- */
+.color-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    gap: 0.9rem 1rem;
+}
+.color-tile {
+    position: relative;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2rem;
+}
+.color-tile .field-label {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.2;
+}
+/* The tile marks an override with a dot on the swatch, not after the label. */
+.color-tile.overridden .field-label::after { display: none; }
+.color-tile.overridden::before {
+    content: "";
+    position: absolute;
+    left: 23px;
+    top: 50%;
+    margin-top: -17px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--card);
+    pointer-events: none;
+    z-index: 1;
+}
+.color-tile input[type="color"] {
+    appearance: none;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+}
+.color-tile input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.color-tile input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.color-tile input[type="color"]::-moz-color-swatch { border: 0; border-radius: 50%; }
+.color-tile input[type="color"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.use-global.icon {
+    flex: none;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    font-size: 0.95rem;
+    line-height: 1;
+}
+
+/* ---- sliders ---- */
+.slider {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+}
+.slider input { flex: 1; accent-color: var(--accent); }
+.slider b {
+    width: 3.5rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
