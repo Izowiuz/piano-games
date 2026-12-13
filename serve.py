@@ -20,6 +20,8 @@ def main():
     root = pathlib.Path(__file__).resolve().parent
     handler = functools.partial(NoCacheHandler, directory=str(root))
     with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as server:
+        print(f"The server is at http://localhost:{port}/.", flush=True)
+        print("Press Ctrl+C to stop the server.", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
