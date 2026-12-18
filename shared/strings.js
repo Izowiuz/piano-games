@@ -111,6 +111,7 @@ export const STRINGS = {
         "Key labels": "Nazwy klawiszy",
         "C only": "tylko C",
         "Keyboard sound": "Dźwięk klawiatury",
+        "with MIDI": "z MIDI",
         "Theme": "Motyw",
         "light": "jasny",
         "dark": "ciemny",

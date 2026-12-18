@@ -43,7 +43,7 @@ export const DEFAULTS = {
     wrongSound: "off",       // "on" or "off"
     onScreenKeyboard: "on",  // "on" or "off"
     keyLabels: "c",          // "off", "c" (C keys only) or "all"
-    keyboardSound: "on",     // "on" or "off": the synth for clicks on the on-screen keyboard
+    keyboardSound: "on",     // "on": the on-screen keyboard plays; "midi": the MIDI device too; "off"
     theme: "light",
     cursorOpacity: 0.35,
     cursorWidth: 3,          // staff units: 10 = one staff space

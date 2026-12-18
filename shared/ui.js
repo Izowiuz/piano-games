@@ -127,6 +127,10 @@ export function midiField(field, gameId, onNote, opts) {
     // The log gets each key before the game, so the game can judge it.
     const midi = new MidiIn((note, on, time, velocity) => {
         log.key(note, on, time, velocity, false);
+        if (settings.effective(gameId).keyboardSound === "midi") {
+            if (on) noteOn(note);
+            else noteOff(note);
+        }
         onNote(note, on, time);
     }, (inputs) => {
         list = inputs;
@@ -154,7 +158,7 @@ export function screenKeyboard(container, gameId, onNote, opts = {}) {
     const kb = new Keyboard(container, {
         labelFn: opts.labelFn,
         onNote: (midi, on, time) => {
-            if (settings.effective(gameId).keyboardSound === "on") {
+            if (settings.effective(gameId).keyboardSound !== "off") {
                 if (on) noteOn(midi);
                 else noteOff(midi);
             }
