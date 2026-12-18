@@ -1,0 +1,114 @@
+.layout {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1.5rem 2rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 1.25rem;
+    align-items: start;
+}
+.layout.no-settings { grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 860px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- stage ---- */
+.stage { padding: 1.25rem 1.5rem 1.5rem; }
+
+.alert {
+    margin: 0 0 1rem;
+    background: var(--wrong-soft);
+    color: var(--wrong);
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px;
+}
+
+.hint {
+    text-align: center;
+    color: var(--muted);
+    margin: 0.25rem 0 1.25rem;
+}
+
+.keyboard { margin: 0 0 1.25rem; }
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+}
+.stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.7rem 0.5rem;
+    background: var(--bg);
+    border-radius: 12px;
+}
+.stat .value {
+    font-size: 1.7rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.stat .label {
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+/* ---- settings ---- */
+.settings {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.3rem;
+}
+
+#reset { align-self: flex-start; }
+
+/* ---- songs ---- */
+#open-file { align-self: flex-start; }
+
+.open-stage {
+    display: block;
+    margin: 2rem auto;
+}
+
+.song-title {
+    text-align: center;
+    color: var(--muted);
+    margin: 0 0 0.25rem;
+}
+
+.song-staff + .song-staff { margin-top: -4rem; }
+
+/* Notes of the hand not in play, and outside the loop. */
+.other { color: var(--muted); opacity: 0.55; }
+.current.right-hand { color: var(--right-hand); }
+.current.left-hand { color: var(--left-hand); }
+.kb-key.mark-right-hand { fill: color-mix(in srgb, var(--right-hand) var(--kb-mark), var(--kb-base)); }
+.kb-key.mark-left-hand { fill: color-mix(in srgb, var(--left-hand) var(--kb-mark), var(--kb-base)); }
+/* A verdict shows over a hand mark, as over the marks of common.css. */
+.kb-key.verdict-hit { fill: color-mix(in srgb, var(--hit) var(--kb-mark), var(--kb-base)); }
+.kb-key.verdict-wrong { fill: color-mix(in srgb, var(--wrong) var(--kb-mark), var(--kb-base)); }
+
+.tie {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+}
+
+.volta { stroke: currentColor; stroke-width: 1.3; }
+.volta-number { font: 600 12px system-ui, sans-serif; fill: currentColor; }
+
+/* Tempo slider, as on the settings page. */
+.slider {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+}
+.slider input { flex: 1; accent-color: var(--accent); }
+.slider b {
+    width: 4.5rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}

@@ -124,6 +124,23 @@ export function wrongClick() {
     osc.stop(t + LENGTH + 0.01);
 }
 
+// A metronome click `delay` seconds from now (at least 0); accent: the first
+// beat of a measure, higher. Silent until the page gets a click or a key press.
+export function metronomeClick(delay, accent = false) {
+    if (!ctx || ctx.state !== "running") return;
+    const t = ctx.currentTime + Math.max(0, delay);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(accent ? 1760 : 1320, t);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(accent ? 0.16 : 0.1, t + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    osc.connect(gain).connect(out);
+    osc.start(t);
+    osc.stop(t + 0.05);
+}
+
 // ---- piano-like synth, until the samples are loaded ----
 //
 // A note is a sum of partials, slightly sharp as on a stiff string. Each

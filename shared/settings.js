@@ -16,23 +16,24 @@ export const GAMES = [
     { id: "chords", title: "Chords" },
     { id: "intervals", title: "Intervals" },
     { id: "ear-training", title: "Ear training" },
+    { id: "songs", title: "Songs" },
 ];
 
 export const THEMES = {
     light: {
         bg: "#f4f1ea", card: "#fffdf9", ink: "#1f1d1a", muted: "#77716a", line: "#e4ded3",
         accent: "#2f5d62", note: "#1f1d1a", current: "#2f5d62", hit: "#1f8a3b", wrong: "#c62828",
-        cursorColor: "#2f5d62",
+        cursorColor: "#2f5d62", rightHand: "#2f5d62", leftHand: "#b5651d",
     },
     dark: {
         bg: "#1a1c1e", card: "#24272a", ink: "#e8e4dc", muted: "#9a948b", line: "#3a3e42",
         accent: "#6fb3b8", note: "#e8e4dc", current: "#6fb3b8", hit: "#4cc46a", wrong: "#ef5350",
-        cursorColor: "#6fb3b8",
+        cursorColor: "#6fb3b8", rightHand: "#6fb3b8", leftHand: "#e0a060",
     },
 };
 
 // The colors a user can change. The others (ink, muted, line) follow the theme.
-export const COLOR_KEYS = ["accent", "bg", "card", "note", "current", "hit", "wrong", "cursorColor"];
+export const COLOR_KEYS = ["accent", "bg", "card", "note", "current", "hit", "wrong", "cursorColor", "rightHand", "leftHand"];
 
 export const DEFAULTS = {
     language: "en",            // a key of STRINGS in strings.js, or "en"
@@ -117,6 +118,8 @@ function cssVars(v) {
     css["--accent-soft"] = `color-mix(in srgb, ${v.accent} 15%, ${v.card})`;
     css["--wrong-soft"] = `color-mix(in srgb, ${v.wrong} 12%, ${v.card})`;
     css["--cursor-color"] = v.cursorColor;
+    css["--right-hand"] = v.rightHand;
+    css["--left-hand"] = v.leftHand;
     css["--cursor-opacity"] = String(v.cursorOpacity);
     css["--cursor-width"] = String(v.cursorWidth);
     css["--staff-scale"] = String(v.staffSize / 100);

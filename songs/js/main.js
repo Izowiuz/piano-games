@@ -1,0 +1,542 @@
+import { t, localize } from "../../shared/i18n.js";
+import { useAppearance, effective } from "../../shared/settings.js";
+import { wrongClick, metronomeClick } from "../../shared/sound.js";
+import { segmented, namesField, midiField, confirmButton, screenKeyboard } from "../../shared/ui.js";
+import { record } from "../../shared/history.js";
+import { parseMusicXml, playOrder, ScoreError } from "./musicxml.js";
+import { ScoreView } from "./render.js";
+
+const GAME_ID = "songs";
+const STORE_KEY = "songs-v1";
+const FILE_KEY = "songs-file-v1";   // the last opened file: {name, text}
+const TIME_CAP_MS = 10000;          // longest time one note adds to the playing time
+
+// Tempo mode. Times in quarters. A note counts from EARLY before its time to
+// LATE after it; a note not played by then is a miss. The run stops when no
+// key is pressed for IDLE_MEASURES measures; the next note of the cursor
+// starts it again.
+const EARLY = 0.3;
+const LATE = 0.35;
+const IDLE_MEASURES = 2;
+const LOOKAHEAD_S = 0.15;          // metronome clicks are scheduled this far ahead
+
+const DEFAULTS = {
+    hands: "both",      // "rh", "lh" or "both"
+    fingering: "on",
+    first: 0,           // measure indexes of the loop, both included
+    last: null,         // null: the last measure
+    mode: "wait",       // "wait" or "tempo"
+    bpm: 80,            // quarters per minute, tempo mode
+    metronome: "on",
+    panelOpen: true,
+};
+
+const HAND_STAFF = { rh: 1, lh: 2 };
+
+function load(key) {
+    try {
+        return JSON.parse(localStorage.getItem(key)) ?? {};
+    } catch {
+        return {};
+    }
+}
+
+const saved = load(STORE_KEY);
+const settings = { ...DEFAULTS, ...saved.settings };
+const stats = { hits: 0, misses: 0, timeSum: 0, ...saved.stats };
+const $ = (id) => document.getElementById(id);
+const view = new ScoreView([$("staff-upper"), $("staff-lower")]);
+
+let song = null;
+let moments = [];       // [{t, measure, runStart, notes}] in playing order, notes of the hands in play
+let pos = 0;            // the moment to play
+// Keys of the current moment played since it became current. In wait mode a
+// key leaves the set when it is released: a chord counts when all its keys
+// are down together.
+let pressed = new Set();
+let scored = new Set();    // keys of the current moment already counted as hits
+const held = new Set();    // keys down now
+let lastTime = 0;
+let loopLength = 0;     // quarters of one pass through the loop
+let beats = [];         // [{pt, accent}] metronome beats of one pass
+// Tempo mode: null while waiting for the first note. lap: passes through the loop.
+let run = null;         // {startPerf, lap, beat, beatLap, lastPress}
+
+function save() {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ settings, stats }));
+}
+
+const staffInPlay = (staff) => settings.hands === "both" || HAND_STAFF[settings.hands] === staff;
+
+function loopRange() {
+    const n = song.measures.length;
+    const first = Math.min(Math.max(0, settings.first), n - 1);
+    const last = settings.last === null ? n - 1 : Math.min(Math.max(first, settings.last), n - 1);
+    return { first, last };
+}
+
+// ---- the song ----
+
+// Moments: the times where a hand in play starts a note, in playing order
+// (repeats unfolded). A tied note goes on. runStart: the first measure played
+// since the last jump back; notes from there to the cursor show as played.
+function buildMoments() {
+    const { first, last } = loopRange();
+    const byMeasure = new Map();
+    for (const n of song.notes) {
+        if (n.rest || n.tieStop || !staffInPlay(n.staff)) continue;
+        if (!byMeasure.has(n.measure)) byMeasure.set(n.measure, new Map());
+        const map = byMeasure.get(n.measure);
+        const key = Math.round(n.start * 1e6);
+        if (!map.has(key)) map.set(key, { t: n.start, measure: n.measure, notes: [] });
+        map.get(key).notes.push(n);
+    }
+    moments = [];
+    beats = [];
+    let runStart = first;
+    let prev = null;
+    let pt = 0;   // play time of the measure start
+    for (const mi of playOrder(song.measures, first, last)) {
+        if (prev !== null && mi <= prev) runStart = mi;
+        prev = mi;
+        const ms = song.measures[mi];
+        const list = [...(byMeasure.get(mi)?.values() ?? [])].sort((a, b) => a.t - b.t);
+        for (const m of list) moments.push({ ...m, runStart, pt: pt + m.t - ms.start });
+        for (let b = 0; b < ms.length - 1e-6; b++) beats.push({ pt: pt + b, accent: b === 0 });
+        pt += ms.length;
+    }
+    loopLength = pt;
+    pos = 0;
+    clearMoment();
+    stopRun();
+}
+
+function required(m) {
+    return new Set(m.notes.map((n) => n.midi));
+}
+
+function setSong(s) {
+    song = s;
+    view.setSong(song);
+    buildMoments();
+    const all = song.notes.filter((n) => !n.rest).map((n) => n.midi);
+    if (all.length) keyboard.setRange(Math.min(...all), Math.max(...all));
+    showRangeFields();
+    showSong();
+    lastTime = performance.now();
+    draw();
+    showStats();
+}
+
+function showSong() {
+    const has = song !== null;
+    $("song").hidden = !has;
+    $("open-stage").hidden = has;
+    $("song-title").textContent = has ? song.title || load(FILE_KEY).name || "" : "";
+}
+
+function showError(kind) {
+    $("error-file").hidden = kind !== "not-musicxml";
+    $("error-piano").hidden = kind !== "no-piano";
+}
+
+function openText(name, text) {
+    try {
+        const s = parseMusicXml(text);
+        showError(null);
+        try {
+            localStorage.setItem(FILE_KEY, JSON.stringify({ name, text }));
+        } catch {
+            // Too large to keep: the song plays now, but is not there after a reload.
+        }
+        return s;
+    } catch (e) {
+        showError(e instanceof ScoreError ? e.kind : "not-musicxml");
+        return null;
+    }
+}
+
+// ---- drawing ----
+
+// Staff 1 is the right hand, staff 2 the left hand.
+const handClass = (staff) => (staff === 1 ? "right-hand" : "left-hand");
+
+function noteClass(n) {
+    if (!staffInPlay(n.staff)) return "other";
+    const { first, last } = loopRange();
+    if (n.measure < first || n.measure > last) return "other";
+    const m = moments[pos];
+    if (!m) return "target";
+    if (n.start < m.t - 1e-6 && n.measure >= m.runStart) return "hit";
+    if (Math.abs(n.start - m.t) < 1e-6 && !n.rest) return lit(n.midi) ? "hit" : "current " + handClass(n.staff);
+    return "target";
+}
+
+function draw() {
+    if (!song) return;
+    const m = moments[pos];
+    view.showSystem(view.systemOf(m ? m.measure : loopRange().first));
+    view.draw(noteClass, m ? m.t : null, settings.fingering === "on");
+    showKeys();
+}
+
+// The keys of the current moment with their finger numbers: still to play in
+// the accent color, played in the hit color until the whole moment is played.
+function showKeys() {
+    const marks = new Map();
+    const badges = new Map();
+    const m = moments[pos];
+    if (m) {
+        for (const n of m.notes) {
+            if (marks.get(n.midi) === "hit") continue;   // a key of both hands
+            marks.set(n.midi, lit(n.midi) ? "hit" : handClass(n.staff));
+            if (settings.fingering === "on" && n.fingers.length) badges.set(n.midi, String(n.fingers[0]));
+        }
+    }
+    keyboard.setMarks(marks);
+    keyboard.setBadges(badges);
+}
+
+function showStats() {
+    $("hits").textContent = stats.hits;
+    $("misses").textContent = stats.misses;
+    $("npm").textContent = stats.timeSum > 0 ? Math.round(60000 * stats.hits / stats.timeSum) : "–";
+}
+
+// ---- playing ----
+
+function clearMoment() {
+    pressed = new Set();
+    scored = new Set();
+}
+
+// A key of the current moment shows the hit color while it is down.
+const lit = (midi) => pressed.has(midi) && held.has(midi);
+
+// A key pressed again after its release counts no second hit.
+function hit(midi, time) {
+    pressed.add(midi);
+    keyboard.verdict(midi, "hit");
+    if (scored.has(midi)) return;
+    scored.add(midi);
+    const took = Math.min(Math.max(0, time - lastTime), TIME_CAP_MS);
+    stats.hits++;
+    stats.timeSum += took;
+    record(GAME_ID, { hits: 1, time: took });
+    lastTime = time;
+}
+
+function miss(count = 1) {
+    stats.misses += count;
+    record(GAME_ID, { misses: count });
+}
+
+function wrongKey(midi, m) {
+    keyboard.verdict(midi, "wrong");
+    miss();
+    if (effective(GAME_ID).wrongSound === "on") wrongClick();
+}
+
+// A key of a hand not in play, or of the other hand, at the time of m: no mistake.
+function otherHand(midi, m) {
+    return song.notes.some((n) => !n.rest && n.midi === midi && Math.abs(n.start - m.t) < 1e-6);
+}
+
+function complete() {
+    return [...required(moments[pos])].every((k) => pressed.has(k));
+}
+
+function advance() {
+    pos++;
+    if (pos === moments.length) {
+        pos = 0;
+        if (run) run.lap++;
+    }
+    clearMoment();
+}
+
+function onNote(midi, on, time) {
+    if (!on) {
+        held.delete(midi);
+        if (settings.mode !== "tempo") pressed.delete(midi);
+        if (moments.length) draw();
+        return;
+    }
+    held.add(midi);
+    if (!moments.length) return;
+    if (settings.mode === "tempo") tempoNote(midi, time);
+    else waitNote(midi, time);
+    draw();
+    showStats();
+    save();
+}
+
+function waitNote(midi, time) {
+    const m = moments[pos];
+    if (required(m).has(midi)) {
+        if (pressed.has(midi)) return;   // played again: no mistake
+        hit(midi, time);
+        if (complete()) advance();
+    } else if (!otherHand(midi, m)) {
+        wrongKey(midi, m);
+    }
+}
+
+// ---- tempo mode ----
+
+const quartersPerMs = () => settings.bpm / 60000;
+
+// The play time (quarters) of moment i in the current lap; i may be one past the end.
+function absPt(i) {
+    if (i >= moments.length) return moments[0].pt + (run.lap + 1) * loopLength;
+    return moments[i].pt + run.lap * loopLength;
+}
+
+function songTime(perf) {
+    return (perf - run.startPerf) * quartersPerMs();
+}
+
+// Moments whose window has closed: their keys not played are misses.
+function catchUp(q) {
+    let moved = false;
+    while (q > absPt(pos) + LATE) {
+        const left = [...required(moments[pos])].filter((k) => !pressed.has(k)).length;
+        if (left) miss(left);
+        advance();
+        moved = true;
+    }
+    return moved;
+}
+
+function startRun(time) {
+    run = { startPerf: 0, lap: 0, beat: 0, beatLap: 0, lastPress: time };
+    run.startPerf = time - moments[pos].pt / quartersPerMs();
+    // The first metronome beat from now on.
+    const q = songTime(time);
+    run.beat = beats.findIndex((b) => b.pt >= q - 1e-6);
+    if (run.beat < 0) {
+        run.beat = 0;
+        run.beatLap = 1;
+    }
+    requestAnimationFrame(tick);
+}
+
+function stopRun() {
+    run = null;
+}
+
+function tempoNote(midi, time) {
+    if (!run) {
+        // Waiting: the cursor's next key starts the run.
+        const m = moments[pos];
+        if (required(m).has(midi) && !pressed.has(midi)) {
+            startRun(time);
+            hit(midi, time);
+            if (complete()) advance();
+        } else if (!required(m).has(midi) && !otherHand(midi, m)) {
+            wrongKey(midi, m);
+        }
+        return;
+    }
+    run.lastPress = time;
+    const q = songTime(time);
+    catchUp(q);
+    const m = moments[pos];
+    if (required(m).has(midi)) {
+        if (pressed.has(midi)) return;
+        if (q < absPt(pos) - EARLY) {
+            wrongKey(midi, m);   // too early
+            return;
+        }
+        hit(midi, time);
+        if (complete()) advance();
+        return;
+    }
+    // A key of the next moment, a little early: the current one is over.
+    const next = moments[(pos + 1) % moments.length];
+    if (required(next).has(midi) && q >= absPt(pos + 1) - EARLY) {
+        const left = [...required(m)].filter((k) => !pressed.has(k)).length;
+        if (left) miss(left);
+        advance();
+        hit(midi, time);
+        if (complete()) advance();
+        return;
+    }
+    if (!otherHand(midi, m)) wrongKey(midi, m);
+}
+
+// Animation frame while a run is on: closes windows, plays the metronome,
+// stops the run after IDLE_MEASURES quiet measures.
+function tick() {
+    if (!run || settings.mode !== "tempo") return;
+    const now = performance.now();
+    const q = songTime(now);
+    const measureMs = song.measures[moments[pos].measure].length / quartersPerMs();
+    if (now - run.lastPress > IDLE_MEASURES * measureMs) {
+        stopRun();
+        clearMoment();
+        draw();
+        return;
+    }
+    if (catchUp(q)) {
+        draw();
+        showStats();
+        save();
+    }
+    if (settings.metronome === "on" && beats.length) {
+        const ahead = q + LOOKAHEAD_S * 1000 * quartersPerMs();
+        for (;;) {
+            const b = beats[run.beat];
+            const at = b.pt + run.beatLap * loopLength;
+            if (at > ahead) break;
+            metronomeClick((at - q) / quartersPerMs() / 1000, b.accent);
+            run.beat++;
+            if (run.beat === beats.length) {
+                run.beat = 0;
+                run.beatLap++;
+            }
+        }
+    }
+    requestAnimationFrame(tick);
+}
+
+// ---- MIDI and shared settings ----
+
+useAppearance(GAME_ID);
+
+const keyboard = screenKeyboard($("keyboard"), GAME_ID, onNote);
+
+midiField($("midi-field"), GAME_ID, (midi, on, time) => {
+    keyboard.pressed(midi, on);
+    onNote(midi, on, time);
+}, {
+    unsupported: $("error-unsupported"),
+    noInput: $("error-no-input"),
+});
+
+// ---- settings panel ----
+
+function showPanel() {
+    $("settings").hidden = !settings.panelOpen;
+    document.querySelector(".layout").classList.toggle("no-settings", !settings.panelOpen);
+    $("toggle-settings").setAttribute("aria-pressed", String(settings.panelOpen));
+}
+
+$("toggle-settings").addEventListener("click", () => {
+    settings.panelOpen = !settings.panelOpen;
+    showPanel();
+    save();
+});
+
+function gameSeg(id, get, set) {
+    segmented($(id), get, (v) => { set(v); save(); });
+}
+
+gameSeg("hands", () => settings.hands, (v) => {
+    settings.hands = v;
+    stopRun();
+    if (song) {
+        buildMoments();
+        draw();
+    }
+});
+
+function showModeFields() {
+    const tempo = settings.mode === "tempo";
+    $("tempo-field").hidden = !tempo;
+    $("metronome-field").hidden = !tempo;
+}
+
+gameSeg("mode", () => settings.mode, (v) => {
+    settings.mode = v;
+    stopRun();
+    clearMoment();
+    showModeFields();
+    draw();
+});
+
+gameSeg("metronome", () => settings.metronome, (v) => {
+    settings.metronome = v;
+});
+
+const tempo = $("tempo");
+const showTempo = () => { $("tempo-value").textContent = settings.bpm + " BPM"; };
+tempo.value = settings.bpm;
+tempo.addEventListener("input", () => {
+    settings.bpm = Number(tempo.value);
+    showTempo();
+});
+tempo.addEventListener("change", () => {
+    stopRun();
+    clearMoment();
+    draw();
+    save();
+});
+
+gameSeg("fingering", () => settings.fingering, (v) => {
+    settings.fingering = v;
+    draw();
+});
+
+// "First measure" and "Last measure": the measure numbers of the song.
+function showRangeFields() {
+    const fill = (sel, value) => {
+        sel.replaceChildren(...song.measures.map((m, i) => new Option(m.number, String(i))));
+        sel.value = String(value);
+    };
+    const { first, last } = loopRange();
+    fill($("first"), first);
+    fill($("last"), last);
+}
+
+function changeRange() {
+    let first = Number($("first").value);
+    let last = Number($("last").value);
+    if (last < first) [first, last] = [last, first];
+    settings.first = first;
+    settings.last = last === song.measures.length - 1 ? null : last;
+    showRangeFields();
+    buildMoments();
+    draw();
+    save();
+}
+$("first").addEventListener("change", changeRange);
+$("last").addEventListener("change", changeRange);
+
+// "Open file": one button in the panel, one on the empty stage.
+for (const b of [$("open-file"), $("open-stage")]) b.addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    const s = openText(file.name, await file.text());
+    if (!s) return;
+    settings.first = 0;
+    settings.last = null;
+    save();
+    setSong(s);
+});
+
+confirmButton($("reset"), t("Click again to delete the statistics."), () => {
+    stats.hits = stats.misses = stats.timeSum = 0;
+    showStats();
+    draw();
+    save();
+});
+
+showPanel();
+showModeFields();
+showTempo();
+namesField($("names-field"), GAME_ID);
+showStats();
+const stored = load(FILE_KEY);
+if (stored.text) {
+    try {
+        setSong(parseMusicXml(stored.text));
+    } catch {
+        showSong();
+    }
+} else {
+    showSong();
+}
+localize();

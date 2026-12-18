@@ -327,13 +327,14 @@ export class Staff {
 
     // Eighths joined by one beam. notes: [{midi, x, cls, dot, sp, accidental}],
     // x in staff spaces, at least two; sp and accidental as in noteAt().
-    // beamCls: the class of the beam.
-    beamGroup(clef, notes, beamCls) {
+    // beamCls: the class of the beam. dir: "up" or "down" to force the stem
+    // direction (e.g. for a voice); default: from the note farthest from the middle line.
+    beamGroup(clef, notes, beamCls, dir = null) {
         const stepOfNote = (n) => (n.sp ? spelledStep(n.sp) : stepOf(n.midi));
         // One direction for the group: from the note farthest from the middle line.
         const middle = CLEFS[clef].bottomStep + 4;
         const far = notes.reduce((a, n) => (Math.abs(stepOfNote(n) - middle) > Math.abs(stepOfNote(a) - middle) ? n : a));
-        const dir = this.stemDir(clef, stepOfNote(far));
+        dir ??= this.stemDir(clef, stepOfNote(far));
         const up = dir === "up";
 
         const first = notes[0];

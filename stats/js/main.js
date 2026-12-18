@@ -14,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
 
 // localStorage keys of all games. The data file holds every key with one of these prefixes.
-const PREFIXES = ["piano-games-", "note-trainer-", "sight-reading-", "scales-", "chords-", "intervals-", "ear-training-"];
+const PREFIXES = ["piano-games-", "note-trainer-", "sight-reading-", "scales-", "chords-", "intervals-", "ear-training-", "songs-"];
 const FILE_FORMAT = "piano-games-data";
 const FILE_VERSION = 1;
 const HISTORY_DAYS = 30;
@@ -66,6 +66,7 @@ showTotals("scales", readJSON("scales-v1").stats ?? {});
 showTotals("chords", readJSON("chords-v1").stats ?? {});
 showTotals("intervals", readJSON("intervals-v1").stats ?? {});
 showTotals("ear-training", readJSON("ear-training-v1").stats ?? {});
+showTotals("songs", readJSON("songs-v1").stats ?? {});
 
 // ---- tooltips ----
 
