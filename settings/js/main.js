@@ -5,6 +5,8 @@ import * as settings from "../../shared/settings.js";
 import { Staff } from "../../shared/staff.js";
 import { MidiIn, preferredInput } from "../../shared/midi.js";
 import { segmented, confirmButton } from "../../shared/ui.js";
+import { dayKey } from "../../shared/history.js";
+import * as log from "../../shared/log.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,6 +45,20 @@ scopeSelect.addEventListener("change", () => {
 // ---- language: one for all games, so always global ----
 
 segmented($("language"), () => settings.effective(null).language, (v) => settings.set("global", "language", v));
+
+// ---- the last lesson: one date for all games ----
+
+const lesson = $("last-lesson");
+const showLesson = () => { lesson.value = settings.effective(null).lastLesson ?? ""; };
+// Each lesson date set also goes into the practice log as a mark.
+const setLesson = (date) => {
+    settings.set("global", "lastLesson", date);
+    if (date) log.mark("lesson", date);
+};
+lesson.addEventListener("change", () => setLesson(lesson.value || null));
+$("lesson-today").addEventListener("click", () => setLesson(dayKey()));
+settings.onChange(showLesson);
+showLesson();
 
 // ---- fields ----
 

@@ -75,3 +75,19 @@
 .tip b { font-weight: 650; }
 .tip .row { display: flex; justify-content: space-between; gap: 1rem; }
 .tip .row span { color: var(--muted); }
+
+/* ---- the games' own statistics (shared/stats.js) ---- */
+.game-stats .stat-block { margin-top: 1rem; }
+.game-stats svg { display: block; width: 100%; height: auto; }
+.stat-label { font-size: 9px; fill: var(--muted); }
+.stat-grid-line { stroke: var(--line); stroke-width: 1; }
+.stat-mark { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.stat-avg { fill: none; stroke: var(--accent); stroke-width: 2; }
+.game-stats select { margin-bottom: 0.5rem; }
+.stat-note { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.stat-lesson { stroke: var(--ink); stroke-width: 1.5; }
+.stat-dot { fill: var(--muted); opacity: 0.35; }
+.stat-ok { fill: none; stroke: var(--hit); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.stat-ok-label { fill: var(--hit); }
+.stat-smooth { width: 100%; max-width: 240px; accent-color: var(--accent); }
+.game-stats .stats { margin-top: 0.5rem; }

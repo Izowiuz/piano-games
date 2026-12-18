@@ -143,3 +143,6 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
+
+.lesson-row { display: flex; gap: 0.5rem; align-items: center; }
+.lesson-row .select { flex: 1; }

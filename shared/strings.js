@@ -238,5 +238,99 @@ export const STRINGS = {
         "tie": "łuk",
         "A tie joins two notes of the same pitch.": "Łuk łączy dwie nuty o tej samej wysokości.",
         "Play the first note and hold it for both.": "Zagraj pierwszą nutę i trzymaj ją przez czas obu.",
+
+        // the last lesson
+        "Last lesson": "Ostatnia lekcja",
+        "Today": "Dziś",
+        // the games' statistics: note trainer
+        "Progress of each note": "Postęp każdej nuty",
+        "Each row is a note. Each square is one attempt. The newest attempt is on the right. A darker green shows a faster answer. A red square shows an attempt with a wrong key.":
+            "Każdy wiersz to nuta. Każdy kwadrat to jedna próba. Najnowsza próba jest z prawej. Ciemniejsza zieleń oznacza szybszą odpowiedź. Czerwony kwadrat oznacza próbę ze złym klawiszem.",
+        "Time to the correct key": "Czas do właściwego klawisza",
+        "Each dot is one attempt of the selected note. The line shows the mean of the last 5 attempts. A dashed line shows a lesson. The time is in seconds.":
+            "Każda kropka to jedna próba wybranej nuty. Linia pokazuje średnią z 5 ostatnich prób. Przerywana linia oznacza lekcję. Czas jest w sekundach.",
+        "Last attempts of each key": "Ostatnie próby każdego klawisza",
+        "The color of a key shows its last 5 attempts.": "Kolor klawisza pokazuje jego 5 ostatnich prób.",
+        // the statistics: overview, tiles and the main chart
+        "All time": "Łącznie",
+        "Time": "Czas",
+        "Best time": "Najlepszy czas",
+        "Notes without a mistake": "Nuty bez błędu",
+        "Lines": "Linijki",
+        "Lines without a mistake": "Linijki bez błędu",
+        "Scales without a mistake": "Gamy bez błędu",
+        "Chords without a mistake": "Akordy bez błędu",
+        "Intervals without a mistake": "Interwały bez błędu",
+        "Passes": "Przejścia",
+        "Passes without a mistake": "Przejścia bez błędu",
+        "Best time per note": "Najlepszy czas na nutę",
+        "Average time per note": "Średni czas na nutę",
+        "Best time per beat": "Najlepszy czas na ćwierćnutę",
+        "Average time per beat": "Średni czas na ćwierćnutę",
+        "This game has no data yet. Play the game to see its statistics.": "Ta gra nie ma jeszcze danych. Zagraj w nią, aby zobaczyć statystyki.",
+        "The log has no data yet.": "Dziennik nie ma jeszcze danych.",
+        "Speed and accuracy": "Szybkość i celność",
+        "Each grey dot is one attempt. The solid line shows the mean time. The dashed line shows the share of clean attempts. The slider sets the number of attempts in the mean.":
+            "Każda szara kropka to jedna próba. Ciągła linia pokazuje średni czas. Przerywana linia pokazuje udział czystych prób. Suwak ustawia liczbę prób w średniej.",
+        "Each grey dot is one note. The solid line shows the mean time. The dashed line shows the share of clean attempts. The slider sets the number of attempts in the mean.":
+            "Każda szara kropka to jedna nuta. Ciągła linia pokazuje średni czas. Przerywana linia pokazuje udział czystych prób. Suwak ustawia liczbę prób w średniej.",
+        "Each grey dot is one line. The solid line shows the mean time. The dashed line shows the share of clean attempts. The slider sets the number of attempts in the mean.":
+            "Każda szara kropka to jedna linijka. Ciągła linia pokazuje średni czas. Przerywana linia pokazuje udział czystych prób. Suwak ustawia liczbę prób w średniej.",
+        "Each grey dot is one scale. The solid line shows the mean time. The dashed line shows the share of clean attempts. The slider sets the number of attempts in the mean.":
+            "Każda szara kropka to jedna gama. Ciągła linia pokazuje średni czas. Przerywana linia pokazuje udział czystych prób. Suwak ustawia liczbę prób w średniej.",
+        "Each grey dot is one chord. The solid line shows the mean time. The dashed line shows the share of clean attempts. The slider sets the number of attempts in the mean.":
+            "Każda szara kropka to jeden akord. Ciągła linia pokazuje średni czas. Przerywana linia pokazuje udział czystych prób. Suwak ustawia liczbę prób w średniej.",
+        "Each grey dot is one interval. The solid line shows the mean time. The dashed line shows the share of clean attempts. The slider sets the number of attempts in the mean.":
+            "Każda szara kropka to jeden interwał. Ciągła linia pokazuje średni czas. Przerywana linia pokazuje udział czystych prób. Suwak ustawia liczbę prób w średniej.",
+        "Each grey dot is one pass. The solid line shows the mean time. The dashed line shows the share of clean attempts. The slider sets the number of attempts in the mean.":
+            "Każda szara kropka to jedno przejście. Ciągła linia pokazuje średni czas. Przerywana linia pokazuje udział czystych prób. Suwak ustawia liczbę prób w średniej.",
+        "Practice calendar": "Kalendarz ćwiczeń",
+        "Each square is one day. A darker color shows more minutes of practice. A square with a border shows a lesson day.":
+            "Każdy kwadrat to jeden dzień. Ciemniejszy kolor oznacza więcej minut ćwiczeń. Kwadrat z obwódką oznacza dzień lekcji.",
+        // the games' statistics: other games
+        "Progress of each key":
+            "Postęp w każdej tonacji",
+        "Each row is a key and a clef. Each square is one line. The newest line is on the right. A darker green shows a faster answer. A red square shows a line with a wrong key.":
+            "Każdy wiersz to tonacja i klucz. Każdy kwadrat to jedna linijka. Najnowsza linijka jest z prawej. Ciemniejsza zieleń oznacza szybszą odpowiedź. Czerwony kwadrat oznacza linijkę ze złym klawiszem.",
+        "Time per note":
+            "Czas na nutę",
+        "Each dot is one line in the selected key and clef. The line shows the mean of the last 5 lines. A dashed line shows a lesson. The time is in seconds for each note.":
+            "Każda kropka to jedna linijka w wybranej tonacji i kluczu. Linia pokazuje średnią z 5 ostatnich linijek. Przerywana linia oznacza lekcję. Czas jest w sekundach na nutę.",
+        "Progress of each scale":
+            "Postęp każdej gamy",
+        "Each row is a scale. Each square is one attempt. The newest attempt is on the right. A darker green shows a faster answer. A red square shows an attempt with a wrong key.":
+            "Każdy wiersz to gama. Każdy kwadrat to jedna próba. Najnowsza próba jest z prawej. Ciemniejsza zieleń oznacza szybszą odpowiedź. Czerwony kwadrat oznacza próbę ze złym klawiszem.",
+        "Each dot is one attempt of the selected scale. The line shows the mean of the last 5 attempts. A dashed line shows a lesson. The time is in seconds for each note.":
+            "Każda kropka to jedna próba wybranej gamy. Linia pokazuje średnią z 5 ostatnich prób. Przerywana linia oznacza lekcję. Czas jest w sekundach na nutę.",
+        "Progress of each chord":
+            "Postęp każdego akordu",
+        "Each row is a chord. Each square is one attempt. The newest attempt is on the right. A darker green shows a faster answer. A red square shows an attempt with a wrong key.":
+            "Każdy wiersz to akord. Każdy kwadrat to jedna próba. Najnowsza próba jest z prawej. Ciemniejsza zieleń oznacza szybszą odpowiedź. Czerwony kwadrat oznacza próbę ze złym klawiszem.",
+        "Time to the correct chord":
+            "Czas do właściwego akordu",
+        "Each dot is one attempt of the selected chord. The line shows the mean of the last 5 attempts. A dashed line shows a lesson. The time is in seconds.":
+            "Każda kropka to jedna próba wybranego akordu. Linia pokazuje średnią z 5 ostatnich prób. Przerywana linia oznacza lekcję. Czas jest w sekundach.",
+        "Progress of each interval":
+            "Postęp każdego interwału",
+        "Each row is an interval. Each square is one attempt. The newest attempt is on the right. A darker green shows a faster answer. A red square shows an attempt with a wrong key.":
+            "Każdy wiersz to interwał. Każdy kwadrat to jedna próba. Najnowsza próba jest z prawej. Ciemniejsza zieleń oznacza szybszą odpowiedź. Czerwony kwadrat oznacza próbę ze złym klawiszem.",
+        "Each dot is one attempt of the selected interval. The line shows the mean of the last 5 attempts. A dashed line shows a lesson. The time is in seconds.":
+            "Każda kropka to jedna próba wybranego interwału. Linia pokazuje średnią z 5 ostatnich prób. Przerywana linia oznacza lekcję. Czas jest w sekundach.",
+        "Each row is an interval. Each square is one attempt. The newest attempt is on the right. A darker green shows a faster answer. A red square shows an attempt with a wrong answer.":
+            "Każdy wiersz to interwał. Każdy kwadrat to jedna próba. Najnowsza próba jest z prawej. Ciemniejsza zieleń oznacza szybszą odpowiedź. Czerwony kwadrat oznacza próbę ze złą odpowiedzią.",
+        "Time to the correct answer":
+            "Czas do właściwej odpowiedzi",
+        "Answers for each interval":
+            "Odpowiedzi dla każdego interwału",
+        "Each row is the interval that sounds. Each column is an answer. A number shows how many times you chose that answer.":
+            "Każdy wiersz to interwał, który brzmi. Każda kolumna to odpowiedź. Liczba pokazuje, ile razy wybrałeś tę odpowiedź.",
+        "Progress of each part":
+            "Postęp każdej części",
+        "Each row is a part of a song and the hands. Each square is one pass. The newest pass is on the right. A darker green shows a faster answer. A red square shows a pass with a wrong key.":
+            "Każdy wiersz to część utworu i ręce. Każdy kwadrat to jedno przejście. Najnowsze przejście jest z prawej. Ciemniejsza zieleń oznacza szybszą odpowiedź. Czerwony kwadrat oznacza przejście ze złym klawiszem.",
+        "Time per beat":
+            "Czas na ćwierćnutę",
+        "Each dot is one pass of the selected part. The line shows the mean of the last 5 passes. A dashed line shows a lesson. The time is in seconds for each quarter note.":
+            "Każda kropka to jedno przejście wybranej części. Linia pokazuje średnią z 5 ostatnich przejść. Przerywana linia oznacza lekcję. Czas jest w sekundach na ćwierćnutę.",
     },
 };

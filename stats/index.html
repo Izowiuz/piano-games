@@ -21,57 +21,35 @@
     <main class="page">
         <p id="error-file" class="alert" hidden>The file is not a piano games data file.</p>
 
-        <section class="card block">
-            <h2 class="card-title">History</h2>
-            <div class="chart" id="chart">
-                <svg id="history" role="img"></svg>
-                <div id="tip" class="tip" hidden></div>
-            </div>
-        </section>
+        <section class="card block game-stats" id="overview"></section>
 
         <section class="card block" data-game="note-trainer">
             <h2 class="card-title">Note trainer</h2>
-            <div class="stats"></div>
-            <h3 class="sub-title">Weak notes</h3>
-            <div class="chart" id="keys-wrap">
-                <div id="key-tip" class="tip" hidden></div>
-            </div>
-            <a class="btn practice" href="../note-trainer/?pool=weak">Practice weak notes</a>
         </section>
 
         <section class="card block" data-game="sight-reading">
             <h2 class="card-title">Sight reading</h2>
-            <div class="stats"></div>
         </section>
 
         <section class="card block" data-game="scales">
             <h2 class="card-title">Scales</h2>
-            <div class="stats"></div>
         </section>
 
         <section class="card block" data-game="chords">
             <h2 class="card-title">Chords</h2>
-            <div class="stats"></div>
         </section>
 
         <section class="card block" data-game="intervals">
             <h2 class="card-title">Intervals</h2>
-            <div class="stats"></div>
         </section>
 
         <section class="card block" data-game="ear-training">
             <h2 class="card-title">Ear training</h2>
-            <div class="stats"></div>
         </section>
 
         <section class="card block" data-game="songs">
             <h2 class="card-title">Songs</h2>
-            <div class="stats"></div>
         </section>
-
-        <template id="stat-tpl">
-            <div class="stat"><span class="value"></span><span class="label"></span></div>
-        </template>
     </main>
 </body>
 </html>

@@ -5,6 +5,7 @@ import { MidiIn, preferredInput } from "./midi.js";
 import { Keyboard } from "./keyboard.js";
 import { noteOn, noteOff } from "./sound.js";
 import * as settings from "./settings.js";
+import * as log from "./log.js";
 
 // Segmented control: buttons with data-value, one pressed.
 // get() gives the value, set(v) takes a new one (as a string). Returns show().
@@ -117,17 +118,24 @@ export function midiField(field, gameId, onNote, opts) {
         const want = list.find((i) => i.name === name) ?? preferredInput(list);
         if (!want) return;
         select.value = want.id;
+        log.setDevice(want.name);
         if (midi.selectedId === want.id) return;
         midi.select(want.id);
         opts.onSelect?.();
     };
 
-    const midi = new MidiIn(onNote, (inputs) => {
+    // The log gets each key before the game, so the game can judge it.
+    const midi = new MidiIn((note, on, time, velocity) => {
+        log.key(note, on, time, velocity, false);
+        onNote(note, on, time);
+    }, (inputs) => {
         list = inputs;
         select.replaceChildren(...list.map((i) => new Option(i.name, i.id)));
         pick();
         opts.noInput.hidden = list.length > 0;
     });
+
+    midi.onControl = (cc, value, time) => log.control(cc, value, time);
 
     select.addEventListener("change", () => {
         settings.set(gameId, "midiInput", select.selectedOptions[0]?.textContent ?? null);
@@ -150,6 +158,7 @@ export function screenKeyboard(container, gameId, onNote, opts = {}) {
                 if (on) noteOn(midi);
                 else noteOff(midi);
             }
+            log.key(midi, on, time, 0, true);
             onNote(midi, on, time);
         },
     });

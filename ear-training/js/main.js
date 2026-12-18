@@ -2,8 +2,9 @@ import { t, localize } from "../../shared/i18n.js";
 import { Staff } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick, playNotes, audioRunning } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { record } from "../../shared/history.js";
+import * as log from "../../shared/log.js";
 import { keyById, spell } from "../../shared/keys.js";
 import { spelledName } from "../../shared/spelling.js";
 import { INTERVALS, LARGEST, RANGE, intervalTasks } from "../../shared/intervals.js";
@@ -78,6 +79,7 @@ function newTask() {
     task = { ...next, wrong: new Set() };
     busy = false;
     shownAt = null;
+    log.begin(GAME_ID, log.intervalText(task), settings);
     keyboard.relabel();
     showAnswers();
     draw();
@@ -128,11 +130,6 @@ function showKeys() {
     keyboard.setBadges(badges);
 }
 
-function showStats() {
-    $("hits").textContent = stats.hits;
-    $("misses").textContent = stats.misses;
-    $("avg").textContent = stats.hits ? (stats.timeSum / stats.hits / 1000).toFixed(2) + " s" : "–";
-}
 
 // The two notes of the task, one after the other.
 function listen() {
@@ -142,6 +139,7 @@ function listen() {
         { midi: task.to.midi, delay: NOTE_LENGTH, length: LAST_LENGTH },
     ]);
     shownAt ??= performance.now();
+    log.cue();
 }
 
 // ---- answering ----
@@ -153,7 +151,9 @@ function answer(interval) {
         listen();
         return;
     }
+    log.answer(INTERVALS.indexOf(interval), interval === task.interval ? "hit" : "miss");
     if (interval === task.interval) {
+        log.end();
         const took = Math.min(Math.max(0, performance.now() - shownAt), TIME_CAP_MS);
         stats.hits++;
         stats.timeSum += took;
@@ -169,7 +169,6 @@ function answer(interval) {
         if (effective(GAME_ID).wrongSound === "on") wrongClick();
     }
     showAnswers();
-    showStats();
     save();
 }
 
@@ -213,11 +212,6 @@ gameSeg("clef", () => settings.clef, (v) => { settings.clef = v; showRange(); ne
 // The click also unlocks the audio, so the first task can sound.
 $("listen").addEventListener("click", listen);
 
-confirmButton($("reset"), t("Click again to delete the statistics."), () => {
-    stats.hits = stats.misses = stats.timeSum = 0;
-    showStats();
-    save();
-});
 
 settingsDrawer($("settings"), $("toggle-settings"));
 showRange();
@@ -225,6 +219,5 @@ namesField($("names-field"), GAME_ID, (v) => {
     names = v;
     if (task) draw();
 });
-showStats();
 newTask();
 localize();

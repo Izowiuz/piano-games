@@ -99,6 +99,9 @@ export class Staff {
     // clefs: top to bottom, e.g. ["treble"] or ["treble", "bass"].
     // width: in staff spaces. opts.final: a final bar line at the right end.
     // opts.key: a key from keys.js; its signature follows the clef.
+    // opts.viewWidth: the width (staff spaces) of the view, at least width;
+    // the staff sits in its middle. A game that keeps it the same for every
+    // task keeps the size of the staff on screen the same.
     // Returns the x (staff spaces) right of the clef and key signature.
     layout(clefs, width = DEFAULT_WIDTH, opts = {}) {
         this.staticLayer.replaceChildren();
@@ -107,7 +110,8 @@ export class Staff {
         this.clefs = clefs;
         const x1 = width - 1;
         const height = 2 * MARGIN + clefs.length * 4 * S + (clefs.length - 1) * GAP;
-        this.svg.setAttribute("viewBox", `0 0 ${width * S} ${height}`);
+        const view = Math.max(width, opts.viewWidth ?? 0);
+        this.svg.setAttribute("viewBox", `${-((view - width) / 2) * S} 0 ${view * S} ${height}`);
         clefs.forEach((clef, i) => {
             const top = MARGIN + i * (4 * S + GAP);
             this.top[clef] = top;
@@ -127,6 +131,11 @@ export class Staff {
     // as layout() returns it.
     static keySignatureEnd(key) {
         return KEY_SIG_X + signatureLetters(key).length * KEY_SIG_STEP;
+    }
+
+    // The widest keySignatureEnd of keys.
+    static widestKeySignatureEnd(keys) {
+        return Math.max(...keys.map((k) => Staff.keySignatureEnd(k)));
     }
 
     // Draws the key signature on every staff (or on clefs), from x (staff

@@ -3,9 +3,10 @@ import { nameOf, whiteKeys } from "../../shared/notes.js";
 import { Staff, CLEF_LIMITS } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { spelledName } from "../../shared/spelling.js";
 import { record } from "../../shared/history.js";
+import * as log from "../../shared/log.js";
 import { KEYS as KEY_LIST, DEFAULT_KEY, keyById, keyName, scaleNotes, spell, accidentalFor } from "../../shared/keys.js";
 import { Trainer } from "./trainer.js";
 
@@ -60,17 +61,13 @@ function activeClefs() {
 
 // ---- game ----
 
-function showStats() {
-    $("hits").textContent = trainer.hits;
-    $("misses").textContent = trainer.misses;
-    const avg = trainer.averageTime();
-    $("avg").textContent = avg === null ? "–" : (avg / 1000).toFixed(2) + " s";
-}
 
 function nextNote() {
     trainer.next();
     staff.clearNotes();
-    drawNote(trainer.current.clef, trainer.current.midi, "target");
+    const { clef, midi } = trainer.current;
+    drawNote(clef, midi, "target");
+    log.begin(GAME_ID, `${clef}:${log.pitchText(spell(midi, keyById(settings.key), settings.minorForm))}`, settings);
 }
 
 // A note spelled for the key, with an accidental when the key signature lacks it.
@@ -108,6 +105,8 @@ function onNote(midi, on) {
     const timeBefore = trainer.timeSum;
     const result = trainer.press(midi);
     keyboard.verdict(midi, result === "hit" ? "hit" : "wrong");
+    log.judge(midi, result === "hit" ? "hit" : "miss");
+    if (result === "hit") log.end();
     record(GAME_ID, result === "hit" ? { hits: 1, time: trainer.timeSum - timeBefore } : { misses: 1 });
     const { clef, midi: target } = trainer.current;
     staff.clearNotes();
@@ -120,7 +119,6 @@ function onNote(midi, on) {
         drawNote(clef, midi, "wrong", 3.5);
         if (effective(GAME_ID).wrongSound === "on") wrongClick();
     }
-    showStats();
     save();
 }
 
@@ -202,11 +200,6 @@ for (const row of document.querySelectorAll(".range")) {
     });
 }
 
-confirmButton($("reset"), t("Click again to delete the statistics."), () => {
-    trainer.reset();
-    showStats();
-    save();
-});
 
 settingsDrawer($("settings"), $("toggle-settings"));
 // The key list, named in the note names in use.
@@ -231,6 +224,5 @@ $("key").addEventListener("change", (e) => {
 });
 
 namesField($("names-field"), GAME_ID, (v) => { names = v; showRanges(); showKeys(); });
-showStats();
 rebuild();
 localize();

@@ -9,6 +9,9 @@
 // The notes go into a canvas of their own once, and again only when the
 // layout, the loop, the hands or the colors change. Each frame copies that
 // canvas and draws the frame and the cursor over it.
+//
+// Trouble: a shade over each measure where the recent passes went wrong
+// (setTrouble), darker the more often.
 
 import { CLEFS } from "../../shared/staff.js";
 import { spelledStep } from "../../shared/spelling.js";
@@ -24,6 +27,7 @@ export class Minimap {
         this.base = document.createElement("canvas");
         this.baseKey = "";
         this.dragging = false;
+        this.trouble = [];     // measure index -> 0..1
         new ResizeObserver(() => requestAnimationFrame(() => this.draw())).observe(canvas);
         this.pointer();
     }
@@ -34,6 +38,7 @@ export class Minimap {
         return {
             right: get("--right-hand"), left: get("--left-hand"), muted: get("--muted"),
             line: get("--line"), accent: get("--accent"), soft: get("--accent-soft"), cursor: get("--cursor-color"),
+            wrong: get("--wrong"),
         };
     }
 
@@ -62,6 +67,13 @@ export class Minimap {
         if (v.mode === "line") return { sx: iw / v.total, sy: 1, iw, ih };
         const right = Math.max(...v.systems.map((s) => s.x1));
         return { sx: iw / right, sy: ih / v.total, iw, ih };
+    }
+
+    // trouble: measure index -> a part 0..1 of the recent passes that went wrong there.
+    setTrouble(trouble) {
+        this.trouble = trouble;
+        this.baseKey = "";
+        this.draw();
     }
 
     draw() {
@@ -150,6 +162,20 @@ export class Minimap {
                 }
             }
         }
+
+        // Trouble.
+        ctx.fillStyle = c.wrong;
+        this.trouble.forEach((t, mi) => {
+            const m = ms[mi];
+            if (!t || !m) return;
+            ctx.globalAlpha = 0.12 + 0.38 * t;
+            if (v.mode === "line") ctx.fillRect(PAD + m.x0 * sx, PAD, (m.x1 - m.x0) * sx, ih);
+            else {
+                const sys = v.systems[m.sys];
+                ctx.fillRect(PAD + m.x0 * sx, PAD + sys.y * sy, (m.x1 - m.x0) * sx, sys.h * sy);
+            }
+        });
+        ctx.globalAlpha = 1;
 
         // line: a tick at each measure; pages: a band for each staff.
         ctx.fillStyle = c.line;

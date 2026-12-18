@@ -2,8 +2,9 @@ import { t, localize } from "../../shared/i18n.js";
 import { Staff } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick, playNotes, audioRunning } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { record } from "../../shared/history.js";
+import * as log from "../../shared/log.js";
 import { keyById, spell } from "../../shared/keys.js";
 import { spelledName } from "../../shared/spelling.js";
 import { RANGE, intervalTasks } from "../../shared/intervals.js";
@@ -82,6 +83,7 @@ function newTask() {
     task = { ...next, missed: false };
     busy = false;
     shownAt = performance.now();
+    log.begin(GAME_ID, log.intervalText(task), settings);
     keyboard.relabel();
     draw();
     if (settings.mode === "ear" && audioRunning()) listen();
@@ -128,11 +130,6 @@ function showKeys() {
     keyboard.setBadges(badges);
 }
 
-function showStats() {
-    $("hits").textContent = stats.hits;
-    $("misses").textContent = stats.misses;
-    $("avg").textContent = stats.hits ? (stats.timeSum / stats.hits / 1000).toFixed(2) + " s" : "–";
-}
 
 // The two notes of the task, one after the other.
 function listen() {
@@ -141,6 +138,7 @@ function listen() {
         { midi: task.from.midi, delay: 0, length: NOTE_LENGTH },
         { midi: task.to.midi, delay: NOTE_LENGTH, length: LAST_LENGTH },
     ]);
+    log.cue();
 }
 
 // ---- playing ----
@@ -160,12 +158,14 @@ function onPress(midi, time) {
     if (busy || !task || midi === task.from.midi) return;
     if (midi === task.to.midi) {
         keyboard.verdict(midi, "hit");
+        log.judge(midi, "hit");
+        log.end();
         hit(time);
     } else {
         keyboard.verdict(midi, "wrong");
+        log.judge(midi, "miss");
         miss();
     }
-    showStats();
     save();
 }
 
@@ -226,11 +226,6 @@ gameSeg("hint", () => settings.hint, (v) => { settings.hint = v; showKeys(); });
 // The click also unlocks the audio, so the first task can sound.
 $("listen").addEventListener("click", listen);
 
-confirmButton($("reset"), t("Click again to delete the statistics."), () => {
-    stats.hits = stats.misses = stats.timeSum = 0;
-    showStats();
-    save();
-});
 
 settingsDrawer($("settings"), $("toggle-settings"));
 showRange();
@@ -238,6 +233,5 @@ namesField($("names-field"), GAME_ID, (v) => {
     names = v;
     if (task) draw();
 });
-showStats();
 newTask();
 localize();

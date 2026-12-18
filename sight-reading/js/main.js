@@ -3,10 +3,11 @@ import { nameOf, whiteKeys } from "../../shared/notes.js";
 import { Staff, CLEF_LIMITS } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { makeLine } from "./melody.js";
-import { makeMeasure } from "./rhythm.js";
+import { makeMeasure, SHORTEST } from "./rhythm.js";
 import { record } from "../../shared/history.js";
+import * as log from "../../shared/log.js";
 import { KEYS as KEY_LIST, DEFAULT_KEY, keyById, keyName, scaleNotes, spell, accidentalFor, keyAcc, scaleAcc } from "../../shared/keys.js";
 import { spelledStep, spelledName } from "../../shared/spelling.js";
 
@@ -81,11 +82,6 @@ function nextClef() {
 
 // ---- game ----
 
-function showStats() {
-    $("hits").textContent = stats.hits;
-    $("misses").textContent = stats.misses;
-    $("npm").textContent = stats.timeSum > 0 ? Math.round(60000 * stats.hits / stats.timeSum) : "–";
-}
 
 // Eighths share a beam within one beat: [[index, ...], ...], two or more each.
 function beamGroups(notes) {
@@ -204,22 +200,37 @@ function keyboardRange() {
     keyboard.relabel();
 }
 
+// The width (staff spaces) of the widest line the settings can make: the
+// widest key signature and every measure full of the shortest value (more
+// notes always take more room, as space() grows slower than the value).
+// A view this wide keeps the staff the same size from line to line.
+function widestLine() {
+    const len = settings.beats * 2;
+    const d = Math.min(SHORTEST[settings.shortest] ?? 2, len);
+    const measure = (Math.floor(len / d) - 1) * space(d) + Math.max(BAR_PAD_MIN, space(d) - 1.5) + AFTER_BAR;
+    return Staff.widestKeySignatureEnd(KEY_LIST) + TIME_SIG_GAP + FIRST_NOTE_GAP + settings.measures * measure - AFTER_BAR + 1;
+}
+
 function newLine() {
     const bars = buildLine(nextClef());
     keyboardRange();
     const end = bars[bars.length - 1];
-    staff.layout([line.clef], end + 1, { final: true, key: line.key });
+    staff.layout([line.clef], end + 1, { final: true, key: line.key, viewWidth: widestLine() });
     staff.timeSignature(settings.beats, 4, line.timeSigX);
     for (const bar of bars.slice(0, -1)) staff.barline(bar);
     busy = false;
     draw();
     lastTime = performance.now();
+    // The line: clef, key, then each note as pitch/quarters.
+    const notes = line.notes.map((n) => `${n.sp ? log.pitchText(n.sp) : n.midi}/${n.d}`).join(" ");
+    log.begin(GAME_ID, `${line.clef}|${line.key.id}|${notes}`, settings);
 }
 
 function onNote(midi, on, time) {
     if (!on || busy || line.pos >= line.notes.length) return;
     const hit = midi === line.notes[line.pos].midi;
     keyboard.verdict(midi, hit ? "hit" : "wrong");
+    log.judge(midi, hit ? "hit" : "miss", line.pos);
     if (!hit) {
         stats.misses++;
         record(GAME_ID, { misses: 1 });
@@ -234,11 +245,11 @@ function onNote(midi, on, time) {
         line.pos++;
         draw();
         if (line.pos === line.notes.length) {
+            log.end();
             busy = true;
             setTimeout(newLine, LINE_PAUSE_MS);
         }
     }
-    showStats();
     save();
 }
 
@@ -338,11 +349,6 @@ for (const row of document.querySelectorAll(".range")) {
     });
 }
 
-confirmButton($("reset"), t("Click again to delete the statistics."), () => {
-    stats.hits = stats.misses = stats.timeSum = 0;
-    showStats();
-    save();
-});
 
 settingsDrawer($("settings"), $("toggle-settings"));
 // The key list, named in the note names in use; "random" first.
@@ -366,6 +372,5 @@ $("key").addEventListener("change", (e) => {
 });
 
 namesField($("names-field"), GAME_ID, (v) => { names = v; showRanges(); showKeys(); });
-showStats();
 newLine();
 localize();

@@ -2,8 +2,9 @@ import { t, localize } from "../../shared/i18n.js";
 import { Staff, CLEFS } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { record } from "../../shared/history.js";
+import * as log from "../../shared/log.js";
 import { KEYS as KEY_LIST, DEFAULT_KEY, keyById, keyName, spell, accidentalFor, keyAcc } from "../../shared/keys.js";
 import { spelledStep, spelledName } from "../../shared/spelling.js";
 import { scaleUp, tonicIn } from "./scale.js";
@@ -135,13 +136,20 @@ function newRound() {
         return step;
     });
     round = { key, steps, pos: 0, done: new Set() };
-    staff.layout(hands.map((h) => CLEF_OF[h]), x0 + (steps.length - 1) * STEP + END_GAP + 1, { final: true, key });
+    // The view fits the widest key signature, so the staff keeps its size.
+    const width = x0 + (steps.length - 1) * STEP + END_GAP + 1;
+    staff.layout(hands.map((h) => CLEF_OF[h]), width, {
+        final: true, key, viewWidth: width - Staff.keySignatureEnd(key) + Staff.widestKeySignatureEnd(KEY_LIST),
+    });
     const all = steps.flatMap((s) => hands.map((h) => s[h].midi));
     keyboard.setRange(Math.min(...all), Math.max(...all));
     keyboard.relabel();
     busy = false;
     draw();
     lastTime = performance.now();
+    log.begin(GAME_ID, key.mode === "minor" ? `${key.id}-${settings.minorForm}` : key.id, settings, {
+        plan: steps.map((st) => Object.fromEntries(hands.map((h) => [h, [st[h].midi, st[h].finger ?? 0]]))),
+    });
 }
 
 // ---- drawing ----
@@ -191,11 +199,6 @@ function showKeys() {
     keyboard.setBadges(badges);
 }
 
-function showStats() {
-    $("hits").textContent = stats.hits;
-    $("misses").textContent = stats.misses;
-    $("npm").textContent = stats.timeSum > 0 ? Math.round(60000 * stats.hits / stats.timeSum) : "–";
-}
 
 // ---- playing ----
 
@@ -209,12 +212,14 @@ function onNote(midi, on, time) {
         // A key already played at this step again is no mistake.
         if (hands.some((h) => step[h].midi === midi)) return;
         keyboard.verdict(midi, "wrong");
+        log.judge(midi, "miss", round.pos);
         stats.misses++;
         record(GAME_ID, { misses: 1 });
         if (effective(GAME_ID).wrongSound === "on") wrongClick();
         draw(midi);
     } else {
         keyboard.verdict(midi, "hit");
+        log.judge(midi, "hit", round.pos);
         const took = Math.min(Math.max(0, time - lastTime), TIME_CAP_MS);
         stats.hits++;
         stats.timeSum += took;
@@ -226,12 +231,12 @@ function onNote(midi, on, time) {
             round.done = new Set();
         }
         if (round.pos === round.steps.length) {
+            log.end();
             busy = true;
             setTimeout(newRound, ROUND_PAUSE_MS);
         }
         draw();
     }
-    showStats();
     save();
 }
 
@@ -305,15 +310,9 @@ $("key").addEventListener("change", (e) => {
     save();
 });
 
-confirmButton($("reset"), t("Click again to delete the statistics."), () => {
-    stats.hits = stats.misses = stats.timeSum = 0;
-    showStats();
-    save();
-});
 
 settingsDrawer($("settings"), $("toggle-settings"));
 showFields();
 namesField($("names-field"), GAME_ID, (v) => { names = v; showKeyList(); });
-showStats();
 newRound();
 localize();

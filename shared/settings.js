@@ -37,6 +37,7 @@ export const COLOR_KEYS = ["accent", "bg", "card", "note", "current", "hit", "wr
 
 export const DEFAULTS = {
     language: "en",            // a key of STRINGS in strings.js, or "en"
+    lastLesson: null,          // "YYYY-MM-DD", always global: the counters start "Since lesson" there
     names: "en",
     midiInput: null,
     wrongSound: "off",       // "on" or "off"

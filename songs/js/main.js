@@ -1,11 +1,13 @@
 import { t, localize } from "../../shared/i18n.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick, metronomeClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { record } from "../../shared/history.js";
+import * as log from "../../shared/log.js";
 import { parseMusicXml, playOrder, ScoreError } from "./musicxml.js";
 import { ScoreView } from "./render.js";
 import { explain } from "./theory.js";
+import { SongProgress } from "./progress.js";
 
 const GAME_ID = "songs";
 const STORE_KEY = "songs-v1";
@@ -47,6 +49,16 @@ const settings = { ...DEFAULTS, ...saved.settings };
 const stats = { hits: 0, misses: 0, timeSum: 0, ...saved.stats };
 const $ = (id) => document.getElementById(id);
 const view = new ScoreView([$("staff-upper"), $("staff-lower")], $("score-pages"), { seek, select, hover }, $("minimap"));
+
+// ---- progress from the practice log ----
+
+const progress = new SongProgress(() => showProgress());
+
+// The minimap shades the measures where the recent passes went wrong.
+function showProgress() {
+    if (!song || !songHash) return;
+    view.minimap?.setTrouble(progress.trouble(song, songHash, settings.hands));
+}
 
 // ---- the theory card ----
 
@@ -175,8 +187,18 @@ function required(m) {
     return new Set(m.notes.map((n) => n.midi));
 }
 
-function setSong(s) {
+// The log names a song by the hash of its file.
+let songHash = null;
+
+function setSong(s, name, text) {
     song = s;
+    songHash = null;
+    log.hashText(text).then((h) => {
+        if (song !== s) return;
+        songHash = h;
+        log.song(h, name, s.measures.length, text);
+        showProgress();
+    });
     showSong();   // first: the view measures the shown score
     view.setSong(song);
     buildMoments();
@@ -185,7 +207,6 @@ function setSong(s) {
     showRangeFields();
     lastTime = performance.now();
     draw();
-    showStats();
 }
 
 function showSong() {
@@ -264,11 +285,6 @@ function showKeys() {
     keyboard.setBadges(badges);
 }
 
-function showStats() {
-    $("hits").textContent = stats.hits;
-    $("misses").textContent = stats.misses;
-    $("npm").textContent = stats.timeSum > 0 ? Math.round(60000 * stats.hits / stats.timeSum) : "–";
-}
 
 // ---- playing ----
 
@@ -286,6 +302,7 @@ function hit(midi, time) {
     keyboard.verdict(midi, "hit");
     if (scored.has(midi)) return;
     scored.add(midi);
+    log.judge(midi, "hit", pos);
     const took = Math.min(Math.max(0, time - lastTime), TIME_CAP_MS);
     stats.hits++;
     stats.timeSum += took;
@@ -298,8 +315,10 @@ function miss(count = 1) {
     record(GAME_ID, { misses: count });
 }
 
-function wrongKey(midi, m) {
+// verdict for the log: "miss", or "early" for a key of the moment before its window.
+function wrongKey(midi, m, verdict = "miss") {
     keyboard.verdict(midi, "wrong");
+    log.judge(midi, verdict, pos);
     miss();
     if (effective(GAME_ID).wrongSound === "on") wrongClick();
 }
@@ -319,6 +338,12 @@ function advance() {
     if (pos === moments.length) {
         pos = 0;
         if (run) run.lap++;
+        if (log.inAttempt()) {
+            log.end();
+            // The next lap starts at the part's start in the run's time; keys
+            // from then on move to it.
+            if (run) beginAttempt(false, { at: run.startPerf + run.lap * loopLength / quartersPerMs(), carry: true });
+        }
     }
     if (moments[pos].runStart !== from.runStart || pos === 0) playedFrom = -1;
     clearMoment();
@@ -333,10 +358,10 @@ function onNote(midi, on, time) {
     }
     held.add(midi);
     if (!moments.length) return;
+    if (settings.mode !== "tempo" && !log.inAttempt()) beginAttempt(true);
     if (settings.mode === "tempo") tempoNote(midi, time);
     else waitNote(midi, time);
     draw();
-    showStats();
     save();
 }
 
@@ -348,7 +373,17 @@ function waitNote(midi, time) {
         if (complete()) advance();
     } else if (!otherHand(midi, m)) {
         wrongKey(midi, m);
+    } else {
+        log.judge(midi, "extra", pos);
     }
+}
+
+// The keys of the current moment not played: misses, each in the log.
+function missLeft() {
+    const left = [...required(moments[pos])].filter((k) => !pressed.has(k));
+    const due = run ? run.startPerf + absPt(pos) / quartersPerMs() : performance.now();
+    for (const k of left) log.unplayed(k, pos, due);
+    if (left.length) miss(left.length);
 }
 
 // ---- tempo mode ----
@@ -369,8 +404,7 @@ function songTime(perf) {
 function catchUp(q) {
     let moved = false;
     while (q > absPt(pos) + LATE) {
-        const left = [...required(moments[pos])].filter((k) => !pressed.has(k)).length;
-        if (left) miss(left);
+        missLeft();
         advance();
         moved = true;
     }
@@ -380,6 +414,7 @@ function catchUp(q) {
 function startRun(time) {
     run = { startPerf: 0, lap: 0, beat: 0, beatLap: 0, lastPress: time };
     run.startPerf = time - moments[pos].pt / quartersPerMs();
+    beginAttempt(true, { at: run.startPerf });
     // The first metronome beat from now on.
     const q = songTime(time);
     run.beat = beats.findIndex((b) => b.pt >= q - 1e-6);
@@ -390,8 +425,26 @@ function startRun(time) {
     requestAnimationFrame(tick);
 }
 
+// A run through the part ends when the cursor leaves the part's order: a
+// jump, a new part, other hands, another mode, or a tempo run that stops.
 function stopRun() {
     run = null;
+    if (log.inAttempt()) log.end({ status: "aborted" });
+}
+
+// An attempt: one pass through the part, from the first key to the wrap.
+// adopt: the key that starts it was just pressed.
+// opts: {at, carry} for log.begin.
+function beginAttempt(adopt, opts = {}) {
+    if (!songHash) return;
+    const { first, last } = loopRange();
+    // What the part asks: per moment the measure number, the quarters from
+    // the part's start (its first measure), and the notes with staff and finger.
+    const plan = moments.map((m) => [song.measures[m.measure].number, Math.round(m.pt * 1000) / 1000,
+        m.notes.map((n) => [n.midi, n.staff, n.fingers[0] ?? 0])]);
+    log.begin(GAME_ID, `${songHash}:${first + 1}-${last + 1}:${settings.hands}`, settings, {
+        adoptKey: adopt, plan, rules: { EARLY, LATE, IDLE_MEASURES }, ...opts,
+    });
 }
 
 function tempoNote(midi, time) {
@@ -414,7 +467,7 @@ function tempoNote(midi, time) {
     if (required(m).has(midi)) {
         if (pressed.has(midi)) return;
         if (q < absPt(pos) - EARLY) {
-            wrongKey(midi, m);   // too early
+            wrongKey(midi, m, "early");
             return;
         }
         hit(midi, time);
@@ -424,14 +477,14 @@ function tempoNote(midi, time) {
     // A key of the next moment, a little early: the current one is over.
     const next = moments[(pos + 1) % moments.length];
     if (required(next).has(midi) && q >= absPt(pos + 1) - EARLY) {
-        const left = [...required(m)].filter((k) => !pressed.has(k)).length;
-        if (left) miss(left);
+        missLeft();
         advance();
         hit(midi, time);
         if (complete()) advance();
         return;
     }
     if (!otherHand(midi, m)) wrongKey(midi, m);
+    else log.judge(midi, "extra", pos);
 }
 
 // The place of play time q, {x, mi}: the cursor in a run.
@@ -465,7 +518,6 @@ function tick() {
     }
     if (catchUp(q)) {
         draw();
-        showStats();
         save();
     }
     if (settings.metronome === "on" && beats.length) {
@@ -507,6 +559,7 @@ function gameSeg(id, get, set) {
 
 gameSeg("hands", () => settings.hands, (v) => {
     settings.hands = v;
+    showProgress();
     stopRun();
     if (song) {
         buildMoments();
@@ -547,6 +600,7 @@ const tempo = $("tempo");
 const showTempo = () => { $("tempo-value").textContent = settings.bpm + " BPM"; };
 tempo.value = settings.bpm;
 tempo.addEventListener("input", () => {
+    if (run) stopRun();   // a run has one tempo
     settings.bpm = Number(tempo.value);
     showTempo();
 });
@@ -637,31 +691,25 @@ $("file").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
-    const s = openText(file.name, await file.text());
+    const text = await file.text();
+    const s = openText(file.name, text);
     if (!s) return;
     settings.first = 0;
     settings.last = null;
     save();
-    setSong(s);
+    setSong(s, file.name, text);
 });
 
-confirmButton($("reset"), t("Click again to delete the statistics."), () => {
-    stats.hits = stats.misses = stats.timeSum = 0;
-    showStats();
-    draw();
-    save();
-});
 
 settingsDrawer($("settings"), $("toggle-settings"));
 showModeFields();
 showView();
 showTempo();
 namesField($("names-field"), GAME_ID);
-showStats();
 const stored = load(FILE_KEY);
 if (stored.text) {
     try {
-        setSong(parseMusicXml(stored.text));
+        setSong(parseMusicXml(stored.text), stored.name ?? "", stored.text);
     } catch {
         showSong();
     }

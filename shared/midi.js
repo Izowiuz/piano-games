@@ -1,6 +1,8 @@
 // Web MIDI input. Calls onNote(midi, true, time) for each Note On and
 // onNote(midi, false, time) for each Note Off on the selected input.
-// time is a performance.now() timestamp in ms.
+// time is a performance.now() timestamp in ms. A fourth argument gives the
+// velocity (0 for a Note Off). onControl(controller, value, time), when set,
+// gets each control change (pedals).
 
 export class MidiIn {
     constructor(onNote, onDevices) {
@@ -46,8 +48,9 @@ export class MidiIn {
         const t = time || performance.now();
         const cmd = data[0] & 0xf0;
         // Note On with velocity 0 is a Note Off.
-        if (cmd === 0x90 && data[2] > 0) this.onNote(data[1], true, t);
-        else if (cmd === 0x80 || cmd === 0x90) this.onNote(data[1], false, t);
+        if (cmd === 0x90 && data[2] > 0) this.onNote(data[1], true, t, data[2]);
+        else if (cmd === 0x80 || cmd === 0x90) this.onNote(data[1], false, t, 0);
+        else if (cmd === 0xB0) this.onControl?.(data[1], data[2], t);
     }
 }
 

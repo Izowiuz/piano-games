@@ -2,8 +2,9 @@ import { t, localize } from "../../shared/i18n.js";
 import { Staff } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { record } from "../../shared/history.js";
+import * as log from "../../shared/log.js";
 import { KEYS as KEY_LIST, DEFAULT_KEY, keyById, keyName, spell, accidentalFor } from "../../shared/keys.js";
 import { midiOf, pcOf, pitchClassName, spelledName } from "../../shared/spelling.js";
 import { LEVELS, DEGREES, keyChords, allChords, chordSymbol, romanNumeral } from "../../shared/chords.js";
@@ -111,6 +112,9 @@ function newTask() {
     busy = false;
     $("tones").textContent = "";
     shownAt = performance.now();
+    log.begin(GAME_ID, `${task.clef}:${chordSymbol(chord, inversion)}`, settings, {
+        plan: { clef: task.clef, midis: task.voicing.map((v) => v.midi) },
+    });
     draw();
 }
 
@@ -124,7 +128,10 @@ function draw() {
     $("numeral").textContent = showSymbol && settings.source === "key" && chord.degree !== null ? `(${romanNumeral(chord)})` : "";
     $("staff").hidden = !showStaff;
     if (showStaff) {
-        const x = staff.layout(["treble", "bass"], Staff.keySignatureEnd(key) + CHORD_GAP + END_GAP, { final: true, key });
+        // The view fits the widest key signature, so the staff keeps its size.
+        const x = staff.layout(["treble", "bass"], Staff.keySignatureEnd(key) + CHORD_GAP + END_GAP, {
+            final: true, key, viewWidth: Staff.widestKeySignatureEnd(KEY_LIST) + CHORD_GAP + END_GAP,
+        });
         const cls = busy ? "hit" : "current";
         staff.chordAt(clef, voicing.map((v) => ({ ...v, cls, accidental: accidentalFor(v.sp, key) })), x + CHORD_GAP);
     }
@@ -149,11 +156,6 @@ function showKeys() {
     keyboard.setBadges(badges);
 }
 
-function showStats() {
-    $("hits").textContent = stats.hits;
-    $("misses").textContent = stats.misses;
-    $("avg").textContent = stats.hits ? (stats.timeSum / stats.hits / 1000).toFixed(2) + " s" : "–";
-}
 
 // ---- playing ----
 
@@ -178,6 +180,7 @@ function onPress(midi, time) {
     const inChord = task.chord.pcs.has(midi % 12);
     keyboard.verdict(midi, inChord ? "hit" : "wrong");
     if (!inChord) {
+        log.judge(midi, "miss");
         miss();
     } else {
         const keys = [...active()];
@@ -185,11 +188,15 @@ function onPress(midi, time) {
         const full = pcs.size === task.chord.pcs.size && [...pcs].every((p) => task.chord.pcs.has(p));
         if (full) {
             const bassOk = settings.inversions === "off" || Math.min(...keys) % 12 === task.voicing[0].midi % 12;
-            if (bassOk) hit(time);
-            else miss();
+            log.judge(midi, bassOk ? "hit" : "miss");
+            if (bassOk) {
+                log.end();
+                hit(time);
+            } else miss();
+        } else {
+            log.judge(midi, "hit");
         }
     }
-    showStats();
     save();
 }
 
@@ -283,11 +290,6 @@ $("key").addEventListener("change", (e) => {
     save();
 });
 
-confirmButton($("reset"), t("Click again to delete the statistics."), () => {
-    stats.hits = stats.misses = stats.timeSum = 0;
-    showStats();
-    save();
-});
 
 settingsDrawer($("settings"), $("toggle-settings"));
 showFields();
@@ -296,6 +298,5 @@ namesField($("names-field"), GAME_ID, (v) => {
     showKeyList();
     if (busy && task) $("tones").textContent = task.voicing.map((v) => pitchClassName(v.sp, names)).join("–");
 });
-showStats();
 newTask();
 localize();
