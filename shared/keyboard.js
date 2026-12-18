@@ -15,6 +15,8 @@ const BADGE = 11;
 const MAX_WHITE_PX = 36;        // widest white key on screen
 const VERDICT_MIN_MS = 250;     // a verdict color stays at least this long
 
+let instances = 0;              // for unique gradient ids
+
 function el(name, attrs, parent) {
     const e = document.createElementNS(NS, name);
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -81,8 +83,10 @@ export class Keyboard {
         for (let m = this.lo; m <= this.hi; m++) if (isWhite(m)) whites.push(m);
         svg.setAttribute("viewBox", `0 0 ${whites.length * W + 1} ${H + 1}`);
         svg.style.maxWidth = whites.length * MAX_WHITE_PX + "px";
+        this.gradients(svg);
         const whiteLayer = el("g", {}, svg);
         const blackLayer = el("g", {}, svg);
+        const glossLayer = el("g", { "pointer-events": "none" }, svg);
         const labelLayer = el("g", { "pointer-events": "none" }, svg);
         this.badgeLayer = el("g", { "pointer-events": "none" }, svg);
         const label = (m, x, y, size, cls) => {
@@ -102,11 +106,30 @@ export class Keyboard {
             const x = (i + 1) * W - BW / 2 + 0.5;
             const r = el("rect", { x, y: 0.5, width: BW, height: BH, rx: 1.5, class: "kb-key kb-black", "data-midi": b }, blackLayer);
             this.keys.set(b, r);
+            el("rect", { x: x + 1.6, y: 1.5, width: BW - 3.2, height: BH * 0.62, rx: 1, fill: `url(#${this.gradId}g)`, class: "kb-gloss" }, glossLayer);
             label(b, x + BW / 2, BH - 5, LABEL_BLACK, "kb-label-black");
         });
         for (const [m, cls] of this.marks) this.keys.get(m)?.classList.add("mark-" + cls);
         for (const m of this.marks.keys()) this.syncLabel(m);
         this.drawBadges();
+    }
+
+    // The gradients of the keys (a glossy, glassy piano): white keys light
+    // at the top and a little darker at the front, black keys with a shine.
+    // CSS picks them up through --kb-white-fill and --kb-black-fill.
+    gradients(svg) {
+        this.gradId ??= `kb${++instances}`;
+        const id = this.gradId;
+        const defs = el("defs", {}, svg);
+        const grad = (name, stops) => {
+            const g = el("linearGradient", { id: id + name, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+            for (const [offset, color, opacity = 1] of stops) el("stop", { offset, "stop-color": color, "stop-opacity": opacity }, g);
+        };
+        grad("w", [["0", "#ffffff"], ["0.8", "#f4f6f9"], ["1", "#e4e8ee"]]);
+        grad("b", [["0", "#3b3f46"], ["0.35", "#16181c"], ["1", "#08090b"]]);
+        grad("g", [["0", "#ffffff", 0.28], ["1", "#ffffff", 0]]);
+        svg.style.setProperty("--kb-white-fill", `url(#${id}w)`);
+        svg.style.setProperty("--kb-black-fill", `url(#${id}b)`);
     }
 
     // Badges: midi -> a short text in the middle of the key, e.g. a finger

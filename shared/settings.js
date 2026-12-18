@@ -21,7 +21,7 @@ export const GAMES = [
 
 export const THEMES = {
     light: {
-        bg: "#f4f1ea", card: "#fffdf9", ink: "#1f1d1a", muted: "#77716a", line: "#e4ded3",
+        bg: "#eceff3", card: "#ffffff", ink: "#1a1c20", muted: "#6b7079", line: "#dde2e8",
         accent: "#2f5d62", note: "#1f1d1a", current: "#2f5d62", hit: "#1f8a3b", wrong: "#c62828",
         cursorColor: "#2f5d62", rightHand: "#2f5d62", leftHand: "#b5651d",
     },
@@ -126,6 +126,19 @@ function cssVars(v) {
     css["--staff-scale"] = String(v.staffSize / 100);
     css["--staff-line"] = String(v.staffLineWidth);
     css["color-scheme"] = v.theme === "dark" ? "dark" : "light";
+    // The light theme is glass: see-through cards with a blur over a soft,
+    // bright background. The dark theme keeps solid cards.
+    const glass = v.theme !== "dark";
+    css["--glass-card"] = glass ? `color-mix(in srgb, ${v.card} 62%, transparent)` : v.card;
+    css["--glass-blur"] = glass ? "blur(18px) saturate(1.4)" : "none";
+    css["--glass-edge"] = glass ? "rgba(255, 255, 255, 0.85)" : v.line;
+    css["--glass-glow"] = glass ? "inset 0 1px 0 rgba(255, 255, 255, 0.95)" : "0 0 #0000";
+    css["--bg-image"] = glass
+        ? `radial-gradient(1100px 700px at 8% -10%, #ffffff 0%, transparent 62%), ` +
+          `radial-gradient(900px 600px at 105% 5%, color-mix(in srgb, ${v.accent} 18%, transparent), transparent 60%), ` +
+          `radial-gradient(800px 600px at 50% 115%, color-mix(in srgb, ${v.accent} 11%, transparent), transparent 60%), ` +
+          `linear-gradient(180deg, color-mix(in srgb, ${v.bg} 35%, #ffffff), ${v.bg})`
+        : "none";
     return css;
 }
 

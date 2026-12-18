@@ -8,11 +8,11 @@
 /* Defaults: the light theme. shared/settings.js sets these from the user's
    settings (applyAppearance), so keep the names in step with it. */
 :root {
-    --bg: #f4f1ea;
-    --card: #fffdf9;
-    --ink: #1f1d1a;
-    --muted: #77716a;
-    --line: #e4ded3;
+    --bg: #eceff3;
+    --card: #ffffff;
+    --ink: #1a1c20;
+    --muted: #6b7079;
+    --line: #dde2e8;
     --accent: #2f5d62;
     --accent-soft: #dfeae9;
     --note: #1f1d1a;
@@ -21,7 +21,13 @@
     --wrong: #c62828;
     --wrong-soft: #fdecea;
     --radius: 14px;
-    --shadow: 0 1px 2px rgba(40, 30, 10, 0.06), 0 6px 20px rgba(40, 30, 10, 0.07);
+    --shadow: 0 1px 2px rgba(20, 30, 45, 0.05), 0 10px 30px rgba(20, 30, 45, 0.08);
+    /* Glass (the light theme; shared/settings.js cssVars). */
+    --glass-card: rgba(255, 255, 255, 0.62);
+    --glass-blur: blur(18px) saturate(1.4);
+    --glass-edge: rgba(255, 255, 255, 0.85);
+    --glass-glow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    --bg-image: radial-gradient(1100px 700px at 8% -10%, #ffffff 0%, transparent 62%), linear-gradient(180deg, #f7f8fa, #eceff3);
     /* Staff units: 10 = one staff space. */
     --cursor-color: #2f5d62;
     --cursor-opacity: 0.35;
@@ -55,8 +61,8 @@
 
 /* ---- on-screen keyboard (shared/keyboard.js): piano colors in every theme ---- */
 .kb {
-    --kb-white: #fbfaf7;
-    --kb-black: #1f1d1a;
+    --kb-white: #fbfcfd;
+    --kb-black: #16181c;
     --kb-mark: 70%;            /* strength of a mark color over the key color */
     display: block;
     width: 100%;
@@ -66,8 +72,8 @@
     user-select: none;
     -webkit-user-select: none;
 }
-.kb-white { --kb-base: var(--kb-white); fill: var(--kb-base); stroke: #cfc9bf; stroke-width: 1; }
-.kb-black { --kb-base: var(--kb-black); fill: var(--kb-base); stroke: var(--kb-black); stroke-width: 1; }
+.kb-white { --kb-base: var(--kb-white); fill: var(--kb-white-fill, var(--kb-base)); stroke: #d3d8df; stroke-width: 1; }
+.kb-black { --kb-base: var(--kb-black); fill: var(--kb-black-fill, var(--kb-base)); stroke: #08090b; stroke-width: 1; }
 .kb-play .kb-key { cursor: pointer; }
 .kb-key { transition: fill 0.06s; }
 .kb-white.down { fill: color-mix(in srgb, var(--accent) 35%, var(--kb-white)); }
@@ -94,7 +100,9 @@
 body {
     margin: 0;
     min-height: 100vh;
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image: var(--bg-image, none);
+    background-attachment: fixed;
     color: var(--ink);
     font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -107,10 +115,12 @@ a { color: inherit; }
 }
 
 .card {
-    background: var(--card);
-    border: 1px solid var(--line);
+    background: var(--glass-card, var(--card));
+    -webkit-backdrop-filter: var(--glass-blur, none);
+    backdrop-filter: var(--glass-blur, none);
+    border: 1px solid var(--glass-edge, var(--line));
     border-radius: var(--radius);
-    box-shadow: var(--shadow);
+    box-shadow: var(--glass-glow, 0 0 #0000), var(--shadow);
 }
 
 /* ---- top bar ---- */
@@ -172,8 +182,11 @@ a { color: inherit; }
 .btn {
     font: inherit;
     font-weight: 550;
-    border: 1px solid var(--line);
-    background: var(--card);
+    border: 1px solid var(--glass-edge, var(--line));
+    background: var(--glass-card, var(--card));
+    -webkit-backdrop-filter: var(--glass-blur, none);
+    backdrop-filter: var(--glass-blur, none);
+    box-shadow: var(--glass-glow, 0 0 #0000), 0 1px 2px rgba(20, 30, 45, 0.06);
     color: var(--ink);
     padding: 0.45rem 0.95rem;
     border-radius: 999px;
@@ -268,7 +281,7 @@ a.btn { text-decoration: none; display: inline-block; }
 /* Segmented control: buttons in one pill, one pressed. */
 .seg {
     display: flex;
-    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
     border: 1px solid var(--line);
     border-radius: 999px;
     padding: 3px;

@@ -11,6 +11,29 @@
         import { localize } from "./shared/i18n.js";
         useAppearance(null);
         localize();
+
+        // Tiles tilt in 3D toward the pointer, with a shine where it points.
+        const MAX_TILT = 9;     // degrees
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            for (const tile of document.querySelectorAll(".tile")) {
+                tile.addEventListener("pointermove", (e) => {
+                    if (e.pointerType !== "mouse") return;
+                    const r = tile.getBoundingClientRect();
+                    const x = (e.clientX - r.left) / r.width;
+                    const y = (e.clientY - r.top) / r.height;
+                    tile.style.setProperty("--rx", `${(0.5 - y) * 2 * MAX_TILT}deg`);
+                    tile.style.setProperty("--ry", `${(x - 0.5) * 2 * MAX_TILT}deg`);
+                    tile.style.setProperty("--mx", `${x * 100}%`);
+                    tile.style.setProperty("--my", `${y * 100}%`);
+                    tile.classList.add("tilt");
+                });
+                tile.addEventListener("pointerleave", () => {
+                    tile.classList.remove("tilt");
+                    tile.style.setProperty("--rx", "0deg");
+                    tile.style.setProperty("--ry", "0deg");
+                });
+            }
+        }
     </script>
     <style>
         .hub {
@@ -22,20 +45,50 @@
             gap: 1.25rem;
         }
         .tile {
+            --tile: var(--accent);
+            --rx: 0deg;
+            --ry: 0deg;
+            position: relative;
             display: flex;
             flex-direction: column;
             text-decoration: none;
             overflow: hidden;
-            transition: transform 0.15s, box-shadow 0.15s;
+            transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+            transition: transform 0.45s cubic-bezier(.2, .8, .2, 1), box-shadow 0.3s;
+            will-change: transform;
         }
-        .tile:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 2px 4px rgba(40, 30, 10, 0.08), 0 12px 28px rgba(40, 30, 10, 0.12);
+        .tile.tilt {
+            transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.035);
+            transition: transform 0.08s linear, box-shadow 0.3s;
+            box-shadow: var(--glass-glow, 0 0 #0000), 0 4px 10px rgba(20, 30, 45, 0.08),
+                0 22px 50px color-mix(in srgb, var(--tile) 28%, transparent);
+            z-index: 1;
         }
+        /* The shine: a soft light where the pointer is. */
+        .tile::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.42), transparent 50%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .tile.tilt::after { opacity: 1; }
+        /* One color per game. */
+        .tile[href="note-trainer/"] { --tile: #2a8c86; }
+        .tile[href="sight-reading/"] { --tile: #4a5cc4; }
+        .tile[href="scales/"] { --tile: #7b4ec2; }
+        .tile[href="chords/"] { --tile: #c24d7c; }
+        .tile[href="intervals/"] { --tile: #c4841f; }
+        .tile[href="ear-training/"] { --tile: #2b86cf; }
+        .tile[href="songs/"] { --tile: #2a9659; }
         .tile-art {
             height: 150px;
-            background: var(--accent-soft);
-            color: var(--accent);
+            background:
+                radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--card) 70%, transparent), transparent 60%),
+                linear-gradient(135deg, color-mix(in srgb, var(--tile) 14%, var(--card)), color-mix(in srgb, var(--tile) 34%, var(--card)));
+            color: color-mix(in srgb, var(--tile) 82%, var(--ink));
             display: flex;
             align-items: center;
             justify-content: center;
