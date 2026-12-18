@@ -2,7 +2,7 @@ import { t, localize } from "../../shared/i18n.js";
 import { Staff } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard } from "../../shared/ui.js";
+import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { record } from "../../shared/history.js";
 import { KEYS as KEY_LIST, DEFAULT_KEY, keyById, keyName, spell, accidentalFor } from "../../shared/keys.js";
 import { midiOf, pcOf, pitchClassName, spelledName } from "../../shared/spelling.js";
@@ -29,7 +29,6 @@ const DEFAULTS = {
     inversions: "off",
     show: "both",              // "symbol", "staff" or "both"
     hint: "always",            // "always", "mistake" or "off"
-    panelOpen: true,
 };
 
 function load() {
@@ -251,18 +250,6 @@ midiField($("midi-field"), GAME_ID, (midi, on, time) => {
 
 // ---- settings panel ----
 
-function showPanel() {
-    $("settings").hidden = !settings.panelOpen;
-    document.querySelector(".layout").classList.toggle("no-settings", !settings.panelOpen);
-    $("toggle-settings").setAttribute("aria-pressed", String(settings.panelOpen));
-}
-
-$("toggle-settings").addEventListener("click", () => {
-    settings.panelOpen = !settings.panelOpen;
-    showPanel();
-    save();
-});
-
 // A segmented control bound to one game setting.
 function gameSeg(id, get, set) {
     segmented($(id), get, (v) => { set(v); save(); });
@@ -302,7 +289,7 @@ confirmButton($("reset"), t("Click again to delete the statistics."), () => {
     save();
 });
 
-showPanel();
+settingsDrawer($("settings"), $("toggle-settings"));
 showFields();
 namesField($("names-field"), GAME_ID, (v) => {
     names = v;

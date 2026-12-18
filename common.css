@@ -114,6 +114,37 @@ a { color: inherit; }
 }
 
 /* ---- top bar ---- */
+/* The page of a game: one column. The settings panel is a drawer over it. */
+.layout {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1.5rem 2rem;
+}
+.layout > .settings {
+    position: fixed;
+    top: 4.25rem;
+    right: 1rem;
+    bottom: 1rem;
+    width: min(340px, calc(100vw - 2rem));
+    overflow-y: auto;
+    z-index: 20;
+    box-shadow: 0 2px 6px rgba(20, 15, 5, 0.08), 0 16px 48px rgba(20, 15, 5, 0.18);
+    /* Closed: in place, clear and a little to the right; it adds no page width. */
+    opacity: 0;
+    transform: translateX(1rem);
+    visibility: hidden;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+}
+.layout > .settings.open {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+    .layout > .settings, .layout > .settings.open { transition: none; }
+}
+
 .topbar {
     display: flex;
     align-items: center;

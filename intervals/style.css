@@ -1,18 +1,3 @@
-.layout {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 1.5rem 2rem;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 1.25rem;
-    align-items: start;
-}
-.layout.no-settings { grid-template-columns: minmax(0, 1fr); }
-
-@media (max-width: 860px) {
-    .layout { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* ---- stage ---- */
 .stage { padding: 1.25rem 1.5rem 1.5rem; }
 

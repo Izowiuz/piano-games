@@ -162,3 +162,27 @@ export function screenKeyboard(container, gameId, onNote, opts = {}) {
     apply();
     return kb;
 }
+
+// The settings panel as a drawer over the game: the button opens and closes
+// it, Esc and a click outside close it. It starts closed and takes no room
+// from the game.
+export function settingsDrawer(panel, button) {
+    const show = (open) => {
+        panel.classList.toggle("open", open);
+        panel.inert = !open;
+        button.setAttribute("aria-pressed", String(open));
+    };
+    show(false);
+    button.addEventListener("click", () => show(!panel.classList.contains("open")));
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && panel.classList.contains("open")) {
+            e.stopImmediatePropagation();
+            show(false);
+        }
+    }, true);
+    document.addEventListener("pointerdown", (e) => {
+        if (!panel.classList.contains("open")) return;
+        if (panel.contains(e.target) || button.contains(e.target)) return;
+        show(false);
+    }, true);
+}

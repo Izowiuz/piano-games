@@ -129,18 +129,19 @@ export class Staff {
         return KEY_SIG_X + signatureLetters(key).length * KEY_SIG_STEP;
     }
 
-    // Draws the key signature on every staff. Returns the x right of it.
-    keySignature(key) {
+    // Draws the key signature on every staff (or on clefs), from x (staff
+    // spaces). Returns the x right of it.
+    keySignature(key, x = KEY_SIG_X, clefs = this.clefs) {
         const letters = signatureLetters(key);
         const steps = key.fifths >= 0 ? SHARP_STEPS : FLAT_STEPS;
         const ch = key.fifths >= 0 ? GLYPH.sharp : GLYPH.flat;
-        for (const clef of this.clefs) {
+        for (const clef of clefs) {
             const shift = clef === "bass" ? -14 : 0;
             letters.forEach((letter, i) => {
-                glyph(ch, (KEY_SIG_X + i * KEY_SIG_STEP) * S, this.y(clef, steps[letter] + shift), this.staticLayer);
+                glyph(ch, (x + i * KEY_SIG_STEP) * S, this.y(clef, steps[letter] + shift), this.staticLayer);
             });
         }
-        return KEY_SIG_X + letters.length * KEY_SIG_STEP;
+        return x + letters.length * KEY_SIG_STEP;
     }
 
     firstLine() {

@@ -3,7 +3,7 @@ import { nameOf, whiteKeys } from "../../shared/notes.js";
 import { Staff, CLEF_LIMITS } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard } from "../../shared/ui.js";
+import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { spelledName } from "../../shared/spelling.js";
 import { record } from "../../shared/history.js";
 import { KEYS as KEY_LIST, DEFAULT_KEY, keyById, keyName, scaleNotes, spell, accidentalFor } from "../../shared/keys.js";
@@ -19,7 +19,6 @@ const DEFAULTS = {
     key: DEFAULT_KEY,          // a key id from keys.js
     minorForm: "natural",      // a value of MINOR_FORMS, for minor keys
     ranges: { treble: [60, 79], bass: [41, 60] },  // C4..G5, F2..C4
-    panelOpen: true,
 };
 
 // The keys each clef's range slider can pick from.
@@ -145,18 +144,6 @@ midiField($("midi-field"), GAME_ID, (midi, on, time) => {
 
 // ---- settings panel ----
 
-function showPanel() {
-    $("settings").hidden = !settings.panelOpen;
-    document.querySelector(".layout").classList.toggle("no-settings", !settings.panelOpen);
-    $("toggle-settings").setAttribute("aria-pressed", String(settings.panelOpen));
-}
-
-$("toggle-settings").addEventListener("click", () => {
-    settings.panelOpen = !settings.panelOpen;
-    showPanel();
-    save();
-});
-
 segmented($("pool"), () => settings.pool, (v) => {
     settings.pool = v;
     rebuild();
@@ -221,7 +208,7 @@ confirmButton($("reset"), t("Click again to delete the statistics."), () => {
     save();
 });
 
-showPanel();
+settingsDrawer($("settings"), $("toggle-settings"));
 // The key list, named in the note names in use.
 function showKeys() {
     const sel = $("key");

@@ -1,7 +1,7 @@
 import { t, localize } from "../../shared/i18n.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick, metronomeClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard } from "../../shared/ui.js";
+import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { record } from "../../shared/history.js";
 import { parseMusicXml, playOrder, ScoreError } from "./musicxml.js";
 import { ScoreView } from "./render.js";
@@ -26,9 +26,9 @@ const DEFAULTS = {
     first: 0,           // measure indexes of the loop, both included
     last: null,         // null: the last measure
     mode: "wait",       // "wait" or "tempo"
+    view: "line",       // "line" or "pages": the score view
     bpm: 80,            // quarters per minute, tempo mode
     metronome: "on",
-    panelOpen: true,
 };
 
 const HAND_STAFF = { rh: 1, lh: 2 };
@@ -45,7 +45,7 @@ const saved = load(STORE_KEY);
 const settings = { ...DEFAULTS, ...saved.settings };
 const stats = { hits: 0, misses: 0, timeSum: 0, ...saved.stats };
 const $ = (id) => document.getElementById(id);
-const view = new ScoreView([$("staff-upper"), $("staff-lower")]);
+const view = new ScoreView([$("staff-upper"), $("staff-lower")], $("score-pages"), { seek, select }, $("minimap"));
 
 let song = null;
 let moments = [];       // [{t, measure, runStart, notes}] in playing order, notes of the hands in play
@@ -58,6 +58,10 @@ let scored = new Set();    // keys of the current moment already counted as hits
 const held = new Set();    // keys down now
 let lastTime = 0;
 let loopLength = 0;     // quarters of one pass through the loop
+let order = [];         // [{mi, pt}] the measures of one pass in playing order, pt: play time of the start
+// A click on a measure: the notes before the cursor show as played only from
+// this measure on, until the next jump back. -1: from the start of the pass.
+let playedFrom = -1;
 let beats = [];         // [{pt, accent}] metronome beats of one pass
 // Tempo mode: null while waiting for the first note. lap: passes through the loop.
 let run = null;         // {startPerf, lap, beat, beatLap, lastPress}
@@ -93,6 +97,8 @@ function buildMoments() {
     }
     moments = [];
     beats = [];
+    order = [];
+    playedFrom = -1;
     let runStart = first;
     let prev = null;
     let pt = 0;   // play time of the measure start
@@ -100,6 +106,7 @@ function buildMoments() {
         if (prev !== null && mi <= prev) runStart = mi;
         prev = mi;
         const ms = song.measures[mi];
+        order.push({ mi, pt });
         const list = [...(byMeasure.get(mi)?.values() ?? [])].sort((a, b) => a.t - b.t);
         for (const m of list) moments.push({ ...m, runStart, pt: pt + m.t - ms.start });
         for (let b = 0; b < ms.length - 1e-6; b++) beats.push({ pt: pt + b, accent: b === 0 });
@@ -117,12 +124,12 @@ function required(m) {
 
 function setSong(s) {
     song = s;
+    showSong();   // first: the view measures the shown score
     view.setSong(song);
     buildMoments();
     const all = song.notes.filter((n) => !n.rest).map((n) => n.midi);
     if (all.length) keyboard.setRange(Math.min(...all), Math.max(...all));
     showRangeFields();
-    showSong();
     lastTime = performance.now();
     draw();
     showStats();
@@ -167,7 +174,7 @@ function noteClass(n) {
     if (n.measure < first || n.measure > last) return "other";
     const m = moments[pos];
     if (!m) return "target";
-    if (n.start < m.t - 1e-6 && n.measure >= m.runStart) return "hit";
+    if (n.start < m.t - 1e-6 && n.measure >= Math.max(m.runStart, playedFrom)) return "hit";
     if (Math.abs(n.start - m.t) < 1e-6 && !n.rest) return lit(n.midi) ? "hit" : "current " + handClass(n.staff);
     return "target";
 }
@@ -175,8 +182,15 @@ function noteClass(n) {
 function draw() {
     if (!song) return;
     const m = moments[pos];
-    view.showSystem(view.systemOf(m ? m.measure : loopRange().first));
-    view.draw(noteClass, m ? m.t : null, settings.fingering === "on");
+    const { first, last } = loopRange();
+    view.update({
+        clsOf: noteClass,
+        fingering: settings.fingering === "on",
+        hands: settings.hands,
+        cursor: m ? { measure: m.measure, t: m.t, notes: m.notes } : null,
+        selection: first === 0 && last === song.measures.length - 1 ? null : { first, last },
+        glide: !run,
+    });
     showKeys();
 }
 
@@ -247,11 +261,13 @@ function complete() {
 }
 
 function advance() {
+    const from = moments[pos];
     pos++;
     if (pos === moments.length) {
         pos = 0;
         if (run) run.lap++;
     }
+    if (moments[pos].runStart !== from.runStart || pos === 0) playedFrom = -1;
     clearMoment();
 }
 
@@ -365,12 +381,28 @@ function tempoNote(midi, time) {
     if (!otherHand(midi, m)) wrongKey(midi, m);
 }
 
+// The place of play time q, {x, mi}: the cursor in a run.
+function placeAtPlay(q) {
+    const p = ((q % loopLength) + loopLength) % loopLength;
+    let lo = 0;
+    let hi = order.length - 1;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (order[mid].pt <= p + 1e-9) lo = mid;
+        else hi = mid - 1;
+    }
+    const { mi, pt } = order[lo];
+    return { x: view.xAtTime(mi, song.measures[mi].start + p - pt), mi };
+}
+
 // Animation frame while a run is on: closes windows, plays the metronome,
-// stops the run after IDLE_MEASURES quiet measures.
+// stops the run after IDLE_MEASURES quiet measures, moves the cursor.
 function tick() {
     if (!run || settings.mode !== "tempo") return;
     const now = performance.now();
     const q = songTime(now);
+    const at = placeAtPlay(q);
+    view.cursorAt(at.x, at.mi);
     const measureMs = song.measures[moments[pos].measure].length / quartersPerMs();
     if (now - run.lastPress > IDLE_MEASURES * measureMs) {
         stopRun();
@@ -416,18 +448,6 @@ midiField($("midi-field"), GAME_ID, (midi, on, time) => {
 
 // ---- settings panel ----
 
-function showPanel() {
-    $("settings").hidden = !settings.panelOpen;
-    document.querySelector(".layout").classList.toggle("no-settings", !settings.panelOpen);
-    $("toggle-settings").setAttribute("aria-pressed", String(settings.panelOpen));
-}
-
-$("toggle-settings").addEventListener("click", () => {
-    settings.panelOpen = !settings.panelOpen;
-    showPanel();
-    save();
-});
-
 function gameSeg(id, get, set) {
     segmented($(id), get, (v) => { set(v); save(); });
 }
@@ -446,6 +466,17 @@ function showModeFields() {
     $("tempo-field").hidden = !tempo;
     $("metronome-field").hidden = !tempo;
 }
+
+// "Score view": one line that scrolls left, or systems that scroll up.
+function showView() {
+    $("song").classList.toggle("pages", settings.view === "pages");   // first: the size of the view
+    view.setMode(settings.view);
+}
+
+gameSeg("view", () => settings.view, (v) => {
+    settings.view = v;
+    showView();
+});
 
 gameSeg("mode", () => settings.mode, (v) => {
     settings.mode = v;
@@ -501,6 +532,50 @@ function changeRange() {
     save();
 }
 $("first").addEventListener("change", changeRange);
+
+// ---- the mouse on the score ----
+
+// A click on measure mi: the cursor goes to its first note. A measure out of
+// the loop clears the loop first.
+function seek(mi) {
+    const { first, last } = loopRange();
+    if (mi < first || mi > last) {
+        settings.first = 0;
+        settings.last = null;
+        showRangeFields();
+        buildMoments();
+    }
+    stopRun();
+    const i = moments.findIndex((m) => m.measure >= mi);
+    pos = i < 0 ? 0 : i;
+    playedFrom = i < 0 ? -1 : moments[pos].measure;
+    clearMoment();
+    draw();
+    save();
+}
+
+// A drag over measures first..last: the loop.
+function select(first, last) {
+    settings.first = first;
+    settings.last = last === song.measures.length - 1 ? null : last;
+    showRangeFields();
+    buildMoments();
+    draw();
+    save();
+}
+
+// Esc clears the loop; the cursor stays in its measure.
+document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !song) return;
+    const { first, last } = loopRange();
+    if (first === 0 && last === song.measures.length - 1) return;
+    const at = moments[pos]?.measure ?? 0;
+    settings.first = 0;
+    settings.last = null;
+    showRangeFields();
+    buildMoments();
+    seek(at);
+});
 $("last").addEventListener("change", changeRange);
 
 // "Open file": one button in the panel, one on the empty stage.
@@ -524,8 +599,9 @@ confirmButton($("reset"), t("Click again to delete the statistics."), () => {
     save();
 });
 
-showPanel();
+settingsDrawer($("settings"), $("toggle-settings"));
 showModeFields();
+showView();
 showTempo();
 namesField($("names-field"), GAME_ID);
 showStats();

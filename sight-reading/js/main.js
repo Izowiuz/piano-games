@@ -3,7 +3,7 @@ import { nameOf, whiteKeys } from "../../shared/notes.js";
 import { Staff, CLEF_LIMITS } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, confirmButton, screenKeyboard } from "../../shared/ui.js";
+import { segmented, namesField, midiField, confirmButton, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
 import { makeLine } from "./melody.js";
 import { makeMeasure } from "./rhythm.js";
 import { record } from "../../shared/history.js";
@@ -34,7 +34,6 @@ const DEFAULTS = {
     shortest: "quarter",       // a key of SHORTEST in rhythm.js
     key: DEFAULT_KEY,          // a key id from keys.js, or "random": a new key every line
     minorForm: "natural",      // a value of MINOR_FORMS in keys.js, for minor keys
-    panelOpen: true,
 };
 
 // The keys each clef's range slider can pick from.
@@ -263,18 +262,6 @@ midiField($("midi-field"), GAME_ID, (midi, on, time) => {
 
 // ---- settings panel ----
 
-function showPanel() {
-    $("settings").hidden = !settings.panelOpen;
-    document.querySelector(".layout").classList.toggle("no-settings", !settings.panelOpen);
-    $("toggle-settings").setAttribute("aria-pressed", String(settings.panelOpen));
-}
-
-$("toggle-settings").addEventListener("click", () => {
-    settings.panelOpen = !settings.panelOpen;
-    showPanel();
-    save();
-});
-
 // A segmented control bound to one game setting.
 function gameSeg(id, get, set) {
     segmented($(id), get, (v) => { set(v); save(); });
@@ -357,7 +344,7 @@ confirmButton($("reset"), t("Click again to delete the statistics."), () => {
     save();
 });
 
-showPanel();
+settingsDrawer($("settings"), $("toggle-settings"));
 // The key list, named in the note names in use; "random" first.
 function showKeys() {
     const sel = $("key");

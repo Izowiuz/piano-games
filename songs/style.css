@@ -1,18 +1,3 @@
-.layout {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 1.5rem 2rem;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 1.25rem;
-    align-items: start;
-}
-.layout.no-settings { grid-template-columns: minmax(0, 1fr); }
-
-@media (max-width: 860px) {
-    .layout { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* ---- stage ---- */
 .stage { padding: 1.25rem 1.5rem 1.5rem; }
 
@@ -80,6 +65,65 @@
 }
 
 .song-staff + .song-staff { margin-top: -4rem; }
+/* The score scrolls: full width, the size from --staff-scale in render.js. */
+.song-staff {
+    width: 100%;
+    max-height: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-y;
+}
+/* Pages: the systems take the height of the window; the keyboard and the
+   stats stay under them. */
+#song.pages {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 4.25rem - 2rem - 2.75rem);
+    min-height: 26rem;
+}
+/* The minimap: a strip over the line, a strip right of the pages. */
+.minimap {
+    display: block;
+    width: 100%;
+    height: 2.5rem;
+    margin: 0 0 0.5rem;
+    border-radius: 8px;
+    background: var(--bg);
+    cursor: pointer;
+    touch-action: none;
+}
+#song.pages .score-area {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5.5rem;
+    grid-template-rows: minmax(0, 1fr);   /* a definite height for the score and the minimap */
+    gap: 0.75rem;
+}
+#song.pages .minimap {
+    grid-column: 2;
+    grid-row: 1;
+    height: 100%;
+    margin: 0;
+}
+#song.pages .song-pages {
+    grid-column: 1;
+    grid-row: 1;
+    height: 100%;
+    min-height: 0;
+    width: 100%;
+    max-height: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+#song.pages .hint { margin: 0.5rem 0 0.75rem; }
+#song.pages .keyboard { margin-bottom: 0.75rem; }
+.score-header { fill: var(--card); }
+.score-fade-stop { stop-color: var(--card); }
+.loop-range { fill: var(--accent-soft); }
 
 /* Notes of the hand not in play, and outside the loop. */
 .other { color: var(--muted); opacity: 0.55; }

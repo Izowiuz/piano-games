@@ -27,8 +27,12 @@
 
             <div id="song" hidden>
                 <p id="song-title" class="song-title"></p>
-                <svg id="staff-upper" class="staff song-staff" role="img"></svg>
-                <svg id="staff-lower" class="staff song-staff" role="img"></svg>
+                <div class="score-area">
+                    <canvas id="minimap" class="minimap"></canvas>
+                    <svg id="staff-upper" class="staff song-staff" role="img"></svg>
+                    <svg id="staff-lower" class="staff song-staff" role="img"></svg>
+                    <svg id="score-pages" class="staff song-pages" role="img" preserveAspectRatio="xMinYMin meet" hidden></svg>
+                </div>
                 <p class="hint">Play the notes under the cursor.</p>
                 <div id="keyboard" class="keyboard"></div>
 
@@ -48,6 +52,14 @@
 
             <button id="open-file" class="btn" type="button">Open file</button>
             <input id="file" type="file" accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml" hidden>
+
+            <div class="field">
+                <span class="field-label">Score view</span>
+                <div class="seg" id="view">
+                    <button type="button" data-value="line">line</button>
+                    <button type="button" data-value="pages">pages</button>
+                </div>
+            </div>
 
             <div class="field">
                 <span class="field-label">Mode</span>
