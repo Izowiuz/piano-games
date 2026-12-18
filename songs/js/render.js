@@ -14,7 +14,9 @@
 // The cursor glides to the next note, or follows the song time (cursorAt);
 // the view keeps it in its place. Mouse: the wheel scrolls; a click on a
 // measure calls on.seek(measure index); a drag over measures calls
-// on.select(first, last).
+// on.select(first, last). A mouse over a score element calls
+// on.hover(target, clientX, clientY), with target as theory.js takes it or
+// null. The drawing records a box for each element that has a target.
 
 import { Staff, S, CLEFS } from "../../shared/staff.js";
 import { spelledStep } from "../../shared/spelling.js";
@@ -87,6 +89,7 @@ const same = (a, b) => Math.abs(a - b) < 1e-6;
 // The room a column needs before the next one, by the time gap (quarters).
 const colWidth = (gap) => 2.2 + 2.0 * Math.sqrt(Math.max(gap, 0.25));
 
+const timeWidth = (m) => 1.9 * Math.max(String(m.beats).length, String(m.beatType).length);
 const keyWidth = (fifths) => Staff.keySignatureEnd({ fifths }) - KEY_X;
 const timeChanged = (a, b) => !a || a.beats !== b.beats || a.beatType !== b.beatType;
 
@@ -129,6 +132,11 @@ export class ScoreView {
         this.frame = 0;
         this.last = 0;
         this.headerKey = "";
+        this.boxes = new Map();      // the unit keys of rendered -> hover boxes
+        this.boxList = [];           // where box() records, while a unit draws
+        this.boxDy = 0;              // pages: the y of the staff being drawn
+        this.boxS = null;            // line: the staff being drawn
+        this.hovered = null;
 
         this.line = lineSvgs.map((svg, s) => {
             svg.replaceChildren();
@@ -141,6 +149,7 @@ export class ScoreView {
                 content: el("g", {}, scroll),
                 cursor: el("line", { class: "cursor", x1: 0, x2: 0, y1: 0, y2: 0, visibility: "hidden" }, scroll),
                 header: el("g", {}, svg),
+                headerBoxes: [],
                 fadeId: `score-fade-${s}`,
             };
             this.pointer(svg);
@@ -474,6 +483,7 @@ export class ScoreView {
     clear() {
         for (const gs of this.rendered.values()) [].concat(gs).forEach((g) => g.remove());
         this.rendered.clear();
+        this.boxes.clear();
     }
 
     // Moves the layers to the camera, draws the parts near the screen and
@@ -506,10 +516,14 @@ export class ScoreView {
             if (k < lo || k > hi) {
                 [].concat(gs).forEach((g) => g.remove());
                 this.rendered.delete(k);
+                this.boxes.delete(k);
             }
         }
         for (let k = lo; k <= hi; k++) {
-            if (!this.rendered.has(k)) this.rendered.set(k, pages ? this.drawSystem(k) : this.drawLineMeasure(k));
+            if (this.rendered.has(k)) continue;
+            this.boxList = [];
+            this.boxes.set(k, this.boxList);
+            this.rendered.set(k, pages ? this.drawSystem(k) : this.drawLineMeasure(k));
         }
         if (!pages) this.drawLineHeader();
         this.minimap?.draw();
@@ -599,6 +613,21 @@ export class ScoreView {
 
     // ---- drawing ----
 
+    // Records a hover box (SVG units of the staff being drawn) for target.
+    box(x0, y0, x1, y1, target) {
+        this.boxList.push({
+            x0: Math.min(x0, x1), x1: Math.max(x0, x1),
+            y0: Math.min(y0, y1) + this.boxDy, y1: Math.max(y0, y1) + this.boxDy,
+            s: this.boxS, target,
+        });
+    }
+
+    // A hover box from x0 to x1 (staff spaces), from a staff spaces above the
+    // top line to b below the bottom line.
+    staffBox(x0, x1, a, b, target) {
+        this.box(x0 * S, STAFF_TOP - a * S, x1 * S, STAFF_TOP + (4 + b) * S, target);
+    }
+
     drawCursor() {
         const c = this.state?.cursor;
         this.page.cursor.setAttribute("visibility", c && this.mode === "pages" ? "visible" : "hidden");
@@ -657,8 +686,13 @@ export class ScoreView {
         }
         staff.barline(1);
         glyphAt(CLEFS[clef].glyph, 1.6 * S, staff.y(clef, CLEFS[clef].clefStep), g);
+        this.staffBox(1.2, KEY_X - 0.3, 1.5, 1.5, { kind: "clef", clef });
         const end = staff.keySignature({ fifths: m.fifths }, KEY_X, [clef]);
-        if (time) staff.timeSignature(m.beats, m.beatType, end + 0.6);
+        if (m.fifths) this.staffBox(KEY_X - 0.3, end, 1, 1, { kind: "key", measure: m });
+        if (time) {
+            staff.timeSignature(m.beats, m.beatType, end + 0.6);
+            this.staffBox(end + 0.4, end + 0.6 + timeWidth(m), 0.3, 0.3, { kind: "time", measure: m });
+        }
     }
 
     // line: the header of the measure at the left edge, over the notes.
@@ -672,6 +706,10 @@ export class ScoreView {
         this.line.forEach((p, s) => {
             const g = p.header;
             g.replaceChildren();
+            p.headerBoxes = [];
+            this.boxList = p.headerBoxes;
+            this.boxS = s;
+            this.boxDy = 0;
             const top = -EXTRA_TOP * S;
             const height = STAFF_HEIGHT + (EXTRA_TOP + EXTRA) * S;
             const grad = el("linearGradient", { id: p.fadeId }, el("defs", {}, g));
@@ -692,6 +730,8 @@ export class ScoreView {
     drawLineMeasure(k) {
         return this.line.map((p, s) => {
             const g = el("g", {}, p.content);
+            this.boxS = s;
+            this.boxDy = 0;
             into(p.staff, g, () => this.drawMeasure(p.staff, g, k, s, true));
             return g;
         });
@@ -706,6 +746,8 @@ export class ScoreView {
         for (let s = 0; s < 2; s++) {
             const top = s === 0 ? sys.upper : sys.lower;
             const sg = el("g", { transform: `translate(0 ${top * S - STAFF_TOP})` }, g);
+            this.boxS = null;
+            this.boxDy = top * S - STAFF_TOP;
             into(staff, sg, () => {
                 this.header(staff, sg, ms[sys.from], s, sys.from === 0 || ms[sys.from].changes.time, sys.x1);
                 for (let k = sys.from; k <= sys.to; k++) this.drawMeasure(staff, sg, k, s, false);
@@ -733,15 +775,31 @@ export class ScoreView {
         }
         if (m.inline) {
             let x = m.x0 + 0.4;
-            if (m.changes.clefs[s]) glyphAt(CLEFS[clef].glyph, x * S, staff.y(clef, CLEFS[clef].clefStep), g);
+            if (m.changes.clefs[s]) {
+                glyphAt(CLEFS[clef].glyph, x * S, staff.y(clef, CLEFS[clef].clefStep), g);
+                this.staffBox(x - 0.3, x + CLEF_ROOM - 0.6, 1.5, 1.5, { kind: "clef", clef });
+            }
             if (m.changes.clefs.some(Boolean)) x += CLEF_ROOM;
-            if (m.changes.key) x = staff.keySignature({ fifths: m.fifths }, x, [clef]) + 0.6;
-            if (m.changes.time) staff.timeSignature(m.beats, m.beatType, x);
+            if (m.changes.key) {
+                const end = staff.keySignature({ fifths: m.fifths }, x, [clef]);
+                this.staffBox(x - 0.3, end, 1, 1, { kind: "key", measure: m });
+                x = end + 0.6;
+            }
+            if (m.changes.time) {
+                staff.timeSignature(m.beats, m.beatType, x);
+                this.staffBox(x - 0.2, x + timeWidth(m), 0.3, 0.3, { kind: "time", measure: m });
+            }
         }
         const y = staff.y(clef, CLEFS[clef].bottomStep);
-        if (m.repeatStart) glyphAt(REPEAT_LEFT, m.x0 * S, y, g, { "text-anchor": "start" });
+        if (m.repeatStart) {
+            glyphAt(REPEAT_LEFT, m.x0 * S, y, g, { "text-anchor": "start" });
+            this.staffBox(m.x0 - 0.2, m.x0 + 1.3, 0.3, 0.3, { kind: "repeat", side: "start", measure: m });
+        }
         if (!next) staff.finalBarline(m.x1);
-        else if (m.repeatEnd) glyphAt(REPEAT_RIGHT, m.x1 * S, y, g, { "text-anchor": "end" });
+        else if (m.repeatEnd) {
+            glyphAt(REPEAT_RIGHT, m.x1 * S, y, g, { "text-anchor": "end" });
+            this.staffBox(m.x1 - 1.3, m.x1 + 0.2, 0.3, 0.3, { kind: "repeat", side: "end", measure: m });
+        }
         else if (!(next.repeatStart && next.sys === m.sys)) staff.barline(m.x1);
         if (s === 0) this.volta(k, g);
         this.drawStaff(staff, clef, m.notes[s], clsOf, fingering);
@@ -758,6 +816,7 @@ export class ScoreView {
         const x0 = m.x0 * S + (first ? 0.3 * S : 0);
         const x1 = m.x1 * S - (m.endingStop ? 0.3 * S : 0);
         el("line", { x1: x0, x2: x1, y1: y, y2: y, class: "volta" }, g);
+        this.box(x0, y - 1.8 * S, x1, y + VOLTA_HOOK * S, { kind: "ending", measure: m });
         if (m.endingStart) {
             el("line", { x1: x0, x2: x0, y1: y, y2: y + VOLTA_HOOK * S, class: "volta" }, g);
             const t = el("text", { x: x0 + 0.4 * S, y: y - 0.4 * S, class: "volta-number" }, g);
@@ -831,6 +890,12 @@ export class ScoreView {
 
     head(staff, clef, n, x, cls, value, dots) {
         staff.noteAt(clef, n.midi, cls, x, { value, dot: dots > 0, stem: "none", sp: n.sp, accidental: n.accidental });
+        this.headBox(staff, clef, n, x);
+    }
+
+    headBox(staff, clef, n, x) {
+        const y = staff.y(clef, spelledStep(n.sp));
+        this.box((x - 0.8) * S, y - 0.55 * S, (x + 0.8) * S, y + 0.55 * S, { kind: "note", note: n });
     }
 
     // A chord group without a beam: heads, one stem, a flag.
@@ -860,6 +925,7 @@ export class ScoreView {
         })), run[0].cls, dir);
         run.forEach((g, i) => {
             for (const n of g.notes) if (n !== carry[i]) this.head(staff, clef, n, g.x, g.cls, "q", 0);
+            this.headBox(staff, clef, carry[i], g.x);
         });
     }
 
@@ -871,6 +937,8 @@ export class ScoreView {
         const step = (n.value === "w" ? bottom + 6 : bottom + 4) + shift;
         const wrap = el("g", { class: cls }, staff.noteLayer);
         glyphAt(REST[n.value] ?? REST.e, x * S, staff.y(clef, step), wrap, { "text-anchor": "middle" });
+        const ry = staff.y(clef, step);
+        this.box((x - 0.8) * S, ry - 1.6 * S, (x + 0.8) * S, ry + 1.6 * S, { kind: "rest", note: n });
         if (n.dots) glyphAt(DOT, x * S + 1.1 * S, staff.y(clef, bottom + 5 + shift), wrap);
     }
 
@@ -888,17 +956,24 @@ export class ScoreView {
         const digits = list.map((n) => n.fingers[0]);
         if (up) {
             let y = Math.min(highY - reach, top - 1.3 * S);
-            for (const d of digits) {
+            digits.forEach((d, i) => {
                 glyphAt(String.fromCodePoint(FINGER0 + d), g.x * S, y, wrap, { "text-anchor": "middle", class: "glyph fingering" });
+                this.fingerBox(g.x, y, list[i]);
                 y -= 1.5 * S;
-            }
+            });
         } else {
             let y = Math.max(lowY + reach + 0.8 * S, top + 4 * S + 2.3 * S);
-            for (const d of [...digits].reverse()) {
-                glyphAt(String.fromCodePoint(FINGER0 + d), g.x * S, y, wrap, { "text-anchor": "middle", class: "glyph fingering" });
+            for (let i = digits.length - 1; i >= 0; i--) {
+                glyphAt(String.fromCodePoint(FINGER0 + digits[i]), g.x * S, y, wrap, { "text-anchor": "middle", class: "glyph fingering" });
+                this.fingerBox(g.x, y, list[i]);
                 y += 1.5 * S;
             }
         }
+    }
+
+    // A finger number at x (staff spaces) on the baseline y: the card of its note.
+    fingerBox(x, y, n) {
+        this.box((x - 0.6) * S, y - 1.3 * S, (x + 0.6) * S, y + 0.2 * S, { kind: "note", note: n });
     }
 
     // Ties: an arc from a note to the next note of its pitch, drawn with the
@@ -912,6 +987,9 @@ export class ScoreView {
             const down = below(g);
             const y = staff.y(clef, spelledStep(n.sp)) + (down ? 0.9 * S : -0.9 * S);
             const bulge = (down ? 1 : -1) * Math.min(1.6, 0.5 + (x2 - x1) * 0.08) * S;
+            // The curve reaches half way to its control point: y + bulge.
+            const side = Math.sign(bulge);
+            this.box(x1 * S, y - 0.2 * S * side, x2 * S, y + bulge + 0.3 * S * side, { kind: "tie", note: n });
             el("path", {
                 d: `M ${x1 * S} ${y} Q ${((x1 + x2) / 2) * S} ${y + 2 * bulge} ${x2 * S} ${y}`,
                 class: "tie " + g.cls,
@@ -950,10 +1028,54 @@ export class ScoreView {
         return [this.measureIn(sys.from, sys.to, x) ?? sys.from, fx, fy];
     }
 
+    // The hover target under the pointer on svg, or null. The smallest box
+    // wins: a note head over the tie that starts at it.
+    targetAt(svg, clientX, clientY) {
+        const ctm = svg.getScreenCTM();
+        if (!ctm || !this.song) return null;
+        const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+        let x = pt.x;
+        let y = pt.y;
+        let lists = [];
+        let s = null;
+        if (this.mode === "line") {
+            s = this.line.findIndex((p) => p.svg === svg);
+            if (s < 0) return null;
+            if (x < this.headerWidth * S) lists = [this.line[s].headerBoxes];
+            else {
+                x += this.cam * S;
+                lists = this.boxes.values();
+            }
+        } else {
+            y += this.cam * S;
+            lists = this.boxes.values();
+        }
+        let best = null;
+        let area = Infinity;
+        for (const list of lists) {
+            for (const b of list) {
+                if (b.s !== s || x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
+                const a = (b.x1 - b.x0) * (b.y1 - b.y0);
+                if (a < area) {
+                    area = a;
+                    best = b;
+                }
+            }
+        }
+        return best?.target ?? null;
+    }
+
+    setHover(target, clientX = 0, clientY = 0) {
+        if (!target && !this.hovered) return;
+        this.hovered = target;
+        this.on.hover?.(target, clientX, clientY);
+    }
+
     pointer(svg) {
         svg.addEventListener("wheel", (e) => {
             if (!this.song) return;
             e.preventDefault();
+            this.setHover(null);
             const d = this.mode === "line" && Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
             const px = d * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
             const r = svg.getBoundingClientRect();
@@ -965,6 +1087,7 @@ export class ScoreView {
         }, { passive: false });
 
         svg.addEventListener("pointerdown", (e) => {
+            this.setHover(null);
             if (!this.song || e.button !== 0) return;
             const [start] = this.hit(e.clientX, e.clientY);
             if (start === null) return;
@@ -982,7 +1105,10 @@ export class ScoreView {
         });
         svg.addEventListener("pointermove", (e) => {
             const drag = this.drag;
-            if (!drag) return;
+            if (!drag) {
+                if (e.pointerType === "mouse") this.setHover(this.targetAt(svg, e.clientX, e.clientY), e.clientX, e.clientY);
+                return;
+            }
             drag.lastX = e.clientX;
             drag.lastY = e.clientY;
             if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < DRAG_PX) return;
@@ -1013,6 +1139,7 @@ export class ScoreView {
             }
         };
         svg.addEventListener("pointerup", end);
+        svg.addEventListener("pointerleave", () => this.setHover(null));
         svg.addEventListener("pointercancel", end);
     }
 

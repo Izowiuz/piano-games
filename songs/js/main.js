@@ -5,6 +5,7 @@ import { segmented, namesField, midiField, confirmButton, screenKeyboard, settin
 import { record } from "../../shared/history.js";
 import { parseMusicXml, playOrder, ScoreError } from "./musicxml.js";
 import { ScoreView } from "./render.js";
+import { explain } from "./theory.js";
 
 const GAME_ID = "songs";
 const STORE_KEY = "songs-v1";
@@ -45,7 +46,59 @@ const saved = load(STORE_KEY);
 const settings = { ...DEFAULTS, ...saved.settings };
 const stats = { hits: 0, misses: 0, timeSum: 0, ...saved.stats };
 const $ = (id) => document.getElementById(id);
-const view = new ScoreView([$("staff-upper"), $("staff-lower")], $("score-pages"), { seek, select }, $("minimap"));
+const view = new ScoreView([$("staff-upper"), $("staff-lower")], $("score-pages"), { seek, select, hover }, $("minimap"));
+
+// ---- the theory card ----
+
+const CARD_DELAY = 200;     // ms of hover before the card shows
+const CARD_GAP = 14;        // px from the pointer
+let cardTarget = null;
+let cardTimer = 0;
+
+const sameTarget = (a, b) => !!a && !!b && a.kind === b.kind && a.note === b.note
+    && a.measure === b.measure && a.clef === b.clef && a.side === b.side;
+
+// render.js calls this for each mouse move over the score.
+function hover(target, x, y) {
+    if (sameTarget(target, cardTarget)) return;
+    cardTarget = target;
+    clearTimeout(cardTimer);
+    $("theory-card").hidden = true;
+    if (target) cardTimer = setTimeout(() => showCard(target, x, y), CARD_DELAY);
+}
+
+function showCard(target, x, y) {
+    const info = song && explain(target, song, effective(GAME_ID).names);
+    const card = $("theory-card");
+    if (!info) return;
+    const title = document.createElement("div");
+    title.className = "theory-title" + (info.raise ? " raise" : "");
+    title.textContent = info.title;
+    card.replaceChildren(title);
+    if (info.rows.length) {
+        const table = document.createElement("table");
+        for (const [label, value] of info.rows) {
+            const tr = table.insertRow();
+            const th = document.createElement("th");
+            th.textContent = label;
+            tr.append(th);
+            tr.insertCell().textContent = value;
+        }
+        card.append(table);
+    }
+    for (const text of info.sentences) {
+        const p = document.createElement("p");
+        p.textContent = text;
+        card.append(p);
+    }
+    card.hidden = false;
+    // Below right of the pointer; flipped when it does not fit.
+    const r = card.getBoundingClientRect();
+    const left = x + CARD_GAP + r.width > innerWidth ? x - CARD_GAP - r.width : x + CARD_GAP;
+    const top = y + CARD_GAP + r.height > innerHeight ? y - CARD_GAP - r.height : y + CARD_GAP;
+    card.style.left = Math.max(4, left) + "px";
+    card.style.top = Math.max(4, top) + "px";
+}
 
 let song = null;
 let moments = [];       // [{t, measure, runStart, notes}] in playing order, notes of the hands in play

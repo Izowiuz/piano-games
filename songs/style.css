@@ -156,3 +156,24 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
+
+/* The theory card of the score element under the mouse. */
+.theory-card {
+    position: fixed;
+    z-index: 30;
+    max-width: 22rem;
+    padding: 0.6rem 0.8rem;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    font-size: 0.875rem;
+    pointer-events: none;
+}
+.theory-card[hidden] { display: none; }
+.theory-card .theory-title { font-weight: 600; margin-bottom: 0.3rem; }
+.theory-card .theory-title.raise::first-letter { text-transform: uppercase; }
+.theory-card table { border-collapse: collapse; }
+.theory-card th { color: var(--muted); font-weight: 400; text-align: left; padding: 0.05rem 0.9rem 0.05rem 0; vertical-align: top; white-space: nowrap; }
+.theory-card td { padding: 0.05rem 0; }
+.theory-card p { margin: 0.3rem 0 0; }

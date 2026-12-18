@@ -1,7 +1,7 @@
 // Reads a MusicXML score (score-partwise, uncompressed) into a song.
 //
 // Song: {title, measures, notes}.
-// measure: {index, number, start, length, fifths, beats, beatType, clefs: [clef1, clef2],
+// measure: {index, number, start, length, fifths, mode ("major" | "minor" | null), beats, beatType, clefs: [clef1, clef2],
 //   repeatStart, repeatEnd (times to play, 0: none), ending (numbers, e.g. [1]) | null,
 //   endingStart, endingStop: the bracket of a volta starts or ends here}.
 //   Times in quarters from the song start, clef "treble" or "bass".
@@ -63,6 +63,7 @@ export function parseMusicXml(source) {
     const notes = [];
     let divisions = 1;
     let fifths = 0, beats = 4, beatType = 4;
+    let mode = null;   // <mode> of <key>, when the file has it
     const clefs = ["treble", "bass"];
     let songTime = 0;
 
@@ -70,7 +71,11 @@ export function parseMusicXml(source) {
         for (const a of kids(mEl, "attributes")) {
             divisions = num(a, "divisions", divisions);
             const key = kid(a, "key");
-            if (key) fifths = num(key, "fifths", fifths);
+            if (key) {
+                fifths = num(key, "fifths", fifths);
+                const m = kid(key, "mode")?.textContent.trim();
+                mode = m === "major" || m === "minor" ? m : null;
+            }
             const time = kid(a, "time");
             if (time) {
                 beats = num(time, "beats", beats);
@@ -82,7 +87,7 @@ export function parseMusicXml(source) {
             }
         }
         const m = { index, number: mEl.getAttribute("number") ?? String(index + 1), start: songTime,
-            fifths, beats, beatType, clefs: [...clefs],
+            fifths, mode, beats, beatType, clefs: [...clefs],
             repeatStart: false, repeatEnd: 0, ending: null, endingStart: false, endingStop: false };
         readBarlines(mEl, m);
         let t = 0, last = 0, length = 0;
