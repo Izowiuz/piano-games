@@ -10,6 +10,21 @@ import sys
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    # On Windows, Python reads MIME types from the registry, which can map .js
+    # to text/plain. Browsers refuse to run modules with that type.
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript",
+        ".mjs": "text/javascript",
+        ".css": "text/css",
+        ".html": "text/html",
+        ".svg": "image/svg+xml",
+        ".json": "application/json",
+        ".wasm": "application/wasm",
+        ".woff2": "font/woff2",
+        ".otf": "font/otf",
+    }
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()

@@ -27,7 +27,7 @@ export const THEMES = {
     },
     dark: {
         bg: "#1a1c1e", card: "#24272a", ink: "#e8e4dc", muted: "#9a948b", line: "#3a3e42",
-        accent: "#6fb3b8", note: "#e8e4dc", current: "#6fb3b8", hit: "#4cc46a", wrong: "#ef5350",
+        accent: "#6fb3b8", note: "#e8e4dc", current: "#a8e4e7", hit: "#4cc46a", wrong: "#ef5350",
         cursorColor: "#6fb3b8", rightHand: "#6fb3b8", leftHand: "#e0a060",
     },
 };
@@ -126,6 +126,10 @@ function cssVars(v) {
     css["--staff-scale"] = String(v.staffSize / 100);
     css["--staff-line"] = String(v.staffLineWidth);
     css["color-scheme"] = v.theme === "dark" ? "dark" : "light";
+    // Light lines on a dark card look heavier than dark lines on white and
+    // pull the eye from the notes: in the dark theme the staff lines are
+    // dimmer than the notes.
+    css["--staff-ink"] = v.theme === "dark" ? `color-mix(in srgb, ${v.note} 55%, ${v.card})` : "currentColor";
     // The light theme is glass: see-through cards with a blur over a soft,
     // bright background. The dark theme keeps solid cards.
     const glass = v.theme !== "dark";

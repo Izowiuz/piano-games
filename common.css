@@ -48,11 +48,13 @@
     font-size: 40px;    /* 4 staff spaces of 10 units: one SMuFL em */
     fill: currentColor;
 }
-.staff-line, .ledger-line, .bar-line { stroke: currentColor; }
+.staff-line, .bar-line { stroke: var(--staff-ink, currentColor); }
+.ledger-line { stroke: currentColor; }
 .staff-line { stroke-width: var(--staff-line); }
 .bar-line, .ledger-line { stroke-width: calc(var(--staff-line) * 1.25); }
 .stem { stroke: currentColor; stroke-width: 1.2; }
-.beam, .bar-thick { fill: currentColor; }
+.beam { fill: currentColor; }
+.bar-thick { fill: var(--staff-ink, currentColor); }
 
 .target { color: var(--note); }
 .current { color: var(--current); }
