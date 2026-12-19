@@ -198,6 +198,14 @@ export const STRINGS = {
         "tempo": "tempo",
         "Tempo": "Tempo",
         "Metronome": "Metronom",
+        "Count-in": "Takt wstępu",
+        "at start": "na starcie",
+        "every lap": "co okrążenie",
+        "Previous measure": "Poprzedni takt",
+        "Play": "Graj",
+        "Pause": "Pauza",
+        "Stop": "Stop",
+        "Next measure": "Następny takt",
 
         // theory card (songs)
         "Note value": "Wartość",

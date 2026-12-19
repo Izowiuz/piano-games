@@ -28,6 +28,21 @@
 
             <div id="song" hidden>
                 <p id="song-title" class="song-title"></p>
+                <div class="transport" id="transport">
+                    <button type="button" class="btn icon-btn" id="t-rewind" title="Previous measure" aria-label="Previous measure">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM19 5v14l-9.5-7z"/></svg>
+                    </button>
+                    <button type="button" class="btn icon-btn" id="t-play" title="Play" aria-label="Play">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" class="i-play"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" class="i-pause" hidden><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>
+                    </button>
+                    <button type="button" class="btn icon-btn" id="t-stop" title="Stop" aria-label="Stop">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>
+                    </button>
+                    <button type="button" class="btn icon-btn" id="t-forward" title="Next measure" aria-label="Next measure">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l9.5-7zM15.5 5H18v14h-2.5z"/></svg>
+                    </button>
+                </div>
                 <div class="score-area">
                     <canvas id="minimap" class="minimap"></canvas>
                     <svg id="staff-upper" class="staff song-staff" role="img"></svg>
@@ -75,6 +90,15 @@
                 <div class="seg" id="metronome">
                     <button type="button" data-value="on">on</button>
                     <button type="button" data-value="off">off</button>
+                </div>
+            </div>
+
+            <div class="field" id="count-in-field" hidden>
+                <span class="field-label">Count-in</span>
+                <div class="seg" id="count-in">
+                    <button type="button" data-value="off">off</button>
+                    <button type="button" data-value="start">at start</button>
+                    <button type="button" data-value="lap">every lap</button>
                 </div>
             </div>
 

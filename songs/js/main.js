@@ -32,6 +32,7 @@ const DEFAULTS = {
     view: "line",       // "line" or "pages": the score view
     bpm: 80,            // quarters per minute, tempo mode
     metronome: "on",
+    countIn: "off",     // "off", "start" (a run from Play) or "lap" (and before each repeat)
 };
 
 const HAND_STAFF = { rh: 1, lh: 2 };
@@ -342,7 +343,7 @@ function advance() {
             log.end();
             // The next lap starts at the part's start in the run's time; keys
             // from then on move to it.
-            if (run) beginAttempt(false, { at: run.startPerf + run.lap * loopLength / quartersPerMs(), carry: true });
+            if (run) beginAttempt(false, { at: run.startPerf + run.lap * lapLength() / quartersPerMs(), carry: true });
         }
     }
     if (moments[pos].runStart !== from.runStart || pos === 0) playedFrom = -1;
@@ -390,10 +391,41 @@ function missLeft() {
 
 const quartersPerMs = () => settings.bpm / 60000;
 
+// The count-in: one measure of clicks, the length of the measure it leads to.
+const countLength = (mi) => song.measures[mi].length;
+// "every lap": a count-in after each pass, before the part comes round again.
+const lapGap = () => (settings.countIn === "lap" ? countLength(order[0].mi) : 0);
+// The quarters of one lap: the pass and its count-in.
+const lapLength = () => loopLength + lapGap();
+
 // The play time (quarters) of moment i in the current lap; i may be one past the end.
 function absPt(i) {
-    if (i >= moments.length) return moments[0].pt + (run.lap + 1) * loopLength;
-    return moments[i].pt + run.lap * loopLength;
+    if (i >= moments.length) return moments[0].pt + (run.lap + 1) * lapLength();
+    return moments[i].pt + run.lap * lapLength();
+}
+
+// The count-in clicks from the scheduled one up to play time ahead. A
+// count-in of lap n ends where lap n starts; lap 0 has one only when the
+// run starts with Play (run.countFrom).
+function countClicks(q, ahead) {
+    for (;;) {
+        let start;
+        if (run.cLap === 0) {
+            if (run.countFrom === null) { run.cLap = 1; continue; }
+            start = run.countFrom;
+        } else {
+            if (!lapGap()) return;
+            start = run.cLap * lapLength() - lapGap();
+        }
+        const n = Math.ceil((run.cLap === 0 ? run.countLen : lapGap()) - 1e-6);
+        const at = start + run.cBeat;
+        if (at > ahead) return;
+        if (at >= q - 0.05) metronomeClick((at - q) / quartersPerMs() / 1000, run.cBeat === 0);
+        if (++run.cBeat >= n) {
+            run.cBeat = 0;
+            run.cLap++;
+        }
+    }
 }
 
 function songTime(perf) {
@@ -412,18 +444,26 @@ function catchUp(q) {
 }
 
 // adopt: a key started the run (false: the Play button).
+// From Play with a count-in, the cursor's note comes one measure later.
 function startRun(time, adopt = true) {
-    run = { startPerf: 0, lap: 0, beat: 0, beatLap: 0, lastPress: time };
-    run.startPerf = time - moments[pos].pt / quartersPerMs();
+    const q0 = moments[pos].pt;
+    const counted = !adopt && settings.countIn !== "off";
+    const countLen = countLength(moments[pos].measure);
+    const lead = counted ? countLen / quartersPerMs() : 0;
+    run = {
+        startPerf: 0, lap: 0, beat: 0, beatLap: 0, lastPress: time + lead,
+        q0, countFrom: counted ? q0 - countLen : null, countLen, cLap: 0, cBeat: 0,
+    };
+    run.startPerf = time + lead - q0 / quartersPerMs();
     beginAttempt(adopt, { at: run.startPerf });
-    // The first metronome beat from now on.
-    const q = songTime(time);
-    run.beat = beats.findIndex((b) => b.pt >= q - 1e-6);
+    // The first metronome beat from the cursor's note on.
+    run.beat = beats.findIndex((b) => b.pt >= q0 - 1e-6);
     if (run.beat < 0) {
         run.beat = 0;
         run.beatLap = 1;
     }
     requestAnimationFrame(tick);
+    showTransport();
 }
 
 // A run through the part ends when the cursor leaves the part's order: a
@@ -431,6 +471,20 @@ function startRun(time, adopt = true) {
 function stopRun() {
     run = null;
     if (log.inAttempt()) log.end({ status: "aborted" });
+    showTransport();
+}
+
+// The transport buttons: Play only in tempo mode, Pause while a run is on.
+function showTransport() {
+    const play = document.getElementById("t-play");
+    if (!play) return;
+    play.hidden = settings.mode !== "tempo";
+    const label = t(run ? "Pause" : "Play");
+    play.title = label;
+    play.setAttribute("aria-label", label);
+    // An SVG element has no hidden property: set the attribute.
+    play.querySelector(".i-play").toggleAttribute("hidden", !!run);
+    play.querySelector(".i-pause").toggleAttribute("hidden", !run);
 }
 
 // An attempt: one pass through the part, from the first key to the wrap.
@@ -489,8 +543,12 @@ function tempoNote(midi, time) {
 }
 
 // The place of play time q, {x, mi}: the cursor in a run.
+// In a count-in the cursor waits at the note that comes next.
 function placeAtPlay(q) {
-    const p = ((q % loopLength) + loopLength) % loopLength;
+    q = Math.max(q, run.q0);
+    const lap = lapLength();
+    let p = ((q % lap) + lap) % lap;
+    if (p >= loopLength) p = 0;
     let lo = 0;
     let hi = order.length - 1;
     while (lo < hi) {
@@ -526,11 +584,12 @@ function tick() {
         draw();
         save();
     }
+    const ahead = q + LOOKAHEAD_S * 1000 * quartersPerMs();
+    countClicks(q, ahead);   // with the metronome on or off
     if (settings.metronome === "on" && beats.length) {
-        const ahead = q + LOOKAHEAD_S * 1000 * quartersPerMs();
         for (;;) {
             const b = beats[run.beat];
-            const at = b.pt + run.beatLap * loopLength;
+            const at = b.pt + run.beatLap * lapLength();
             if (at > ahead) break;
             metronomeClick((at - q) / quartersPerMs() / 1000, b.accent);
             run.beat++;
@@ -605,6 +664,8 @@ function showModeFields() {
     const tempo = settings.mode === "tempo";
     $("tempo-field").hidden = !tempo;
     $("metronome-field").hidden = !tempo;
+    $("count-in-field").hidden = !tempo;
+    showTransport();
 }
 
 // "Score view": one line that scrolls left, or systems that scroll up.
@@ -628,6 +689,13 @@ gameSeg("mode", () => settings.mode, (v) => {
 
 gameSeg("metronome", () => settings.metronome, (v) => {
     settings.metronome = v;
+});
+
+gameSeg("count-in", () => settings.countIn, (v) => {
+    settings.countIn = v;
+    stopRun();   // a run has one lap length
+    clearMoment();
+    draw();
 });
 
 const tempo = $("tempo");
@@ -718,6 +786,21 @@ document.addEventListener("keydown", (e) => {
     seek(at);
 });
 $("last").addEventListener("change", changeRange);
+
+// The transport on the screen, and on the computer keyboard: Space plays
+// and pauses, the arrows go one measure back and on. Not in a form control,
+// as the tempo slider and the measure lists take the arrows.
+for (const [id, action] of [["t-rewind", "rewind"], ["t-play", "play"], ["t-stop", "stop"], ["t-forward", "forward"]]) {
+    $(id).addEventListener("click", () => transport(action, performance.now()));
+}
+document.addEventListener("keydown", (e) => {
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target.closest?.("input, select, textarea, [contenteditable]")) return;
+    const action = { " ": "play", ArrowLeft: "rewind", ArrowRight: "forward" }[e.key];
+    if (!action || !song) return;
+    e.preventDefault();   // no click of a focused button, no page scroll
+    transport(action, performance.now());
+});
 
 // "Open file": one button in the panel, one on the empty stage.
 for (const b of [$("open-file"), $("open-stage")]) b.addEventListener("click", () => $("file").click());

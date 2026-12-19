@@ -42,6 +42,27 @@
     margin: 0 0 0.25rem;
 }
 
+/* The transport: buttons with icons under the title. */
+.transport {
+    display: flex;
+    justify-content: center;
+    gap: 0.4rem;
+    margin: 0 0 0.5rem;
+}
+.icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.1rem;
+    padding: 0;
+}
+.icon-btn svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    fill: currentColor;
+}
+.icon-btn svg[hidden] { display: none; }
+
 .song-staff + .song-staff { margin-top: -4rem; }
 /* The score scrolls: full width, the size from --staff-scale in render.js. */
 .song-staff {
