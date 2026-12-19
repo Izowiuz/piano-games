@@ -103,6 +103,16 @@ export function namesField(field, gameId, onChange) {
     update();
 }
 
+// A field of a shared setting (key) in a game's panel: a segmented control
+// of the game's value, with "Use global" while the game has its own value.
+export function sharedField(field, gameId, key) {
+    const show = segmented(field.querySelector(".seg"), () => settings.effective(gameId)[key], (v) => settings.set(gameId, key, v));
+    const refresh = overridable(field, gameId, key);
+    const update = () => { show(); refresh(); };
+    settings.onChange(update);
+    update();
+}
+
 // The "Page width" field of a game with a long staff: "wide" lets the page
 // (top bar and layout) take the whole window, so a long staff keeps its
 // size.

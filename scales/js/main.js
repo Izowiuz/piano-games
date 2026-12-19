@@ -2,7 +2,7 @@ import { t, localize } from "../../shared/i18n.js";
 import { Staff, CLEFS } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, screenKeyboard, settingsDrawer, statsPanel, pageWidthField } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer, statsPanel, sharedField, pageWidthField } from "../../shared/ui.js";
 import { record } from "../../shared/history.js";
 import * as log from "../../shared/log.js";
 import { KEYS as KEY_LIST, DEFAULT_KEY, keyById, keyName, spell, accidentalFor, keyAcc } from "../../shared/keys.js";
@@ -313,6 +313,7 @@ $("key").addEventListener("change", (e) => {
 
 settingsDrawer($("settings"), $("toggle-settings"));
 statsPanel($("toggle-stats"));
+sharedField($("keyboard-size-field"), GAME_ID, "keyboardSize");
 pageWidthField($("page-width-field"), GAME_ID);
 showFields();
 namesField($("names-field"), GAME_ID, (v) => { names = v; showKeyList(); });

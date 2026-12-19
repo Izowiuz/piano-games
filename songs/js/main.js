@@ -1,7 +1,7 @@
 import { t, localize } from "../../shared/i18n.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick, metronomeClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, screenKeyboard, settingsDrawer, statsPanel, pageWidthField } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer, statsPanel, sharedField, pageWidthField } from "../../shared/ui.js";
 import { record } from "../../shared/history.js";
 import * as log from "../../shared/log.js";
 import { parseMusicXml, playOrder, ScoreError } from "./musicxml.js";
@@ -703,6 +703,7 @@ $("file").addEventListener("change", async (e) => {
 
 settingsDrawer($("settings"), $("toggle-settings"));
 statsPanel($("toggle-stats"));
+sharedField($("keyboard-size-field"), GAME_ID, "keyboardSize");
 pageWidthField($("page-width-field"), GAME_ID);
 showModeFields();
 showView();
