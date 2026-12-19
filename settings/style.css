@@ -35,12 +35,6 @@
     border-radius: var(--radius);
     padding: 0.5rem 1rem;
 }
-/* A fixed width, so "Staff size" shows in the preview too. */
-.preview .staff {
-    width: calc(520px * var(--staff-scale));
-    max-width: 100%;
-    max-height: none;
-}
 
 /* ---- cards ---- */
 .columns {

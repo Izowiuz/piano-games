@@ -27,132 +27,52 @@
 .card-title { margin: 0; font-size: 1rem; font-weight: 650; }
 .sub-title { margin: 0.4rem 0 0; font-size: 0.85rem; font-weight: 650; color: var(--muted); }
 
-.stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 0.75rem;
-}
-.stat {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 0.7rem 0.5rem;
-    background: var(--bg);
-    border-radius: 12px;
-}
-.stat .value { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.stat .label { font-size: 0.78rem; color: var(--muted); }
-
-/* ---- charts ---- */
-.chart { position: relative; }
-.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-
-.axis-text {
-    fill: var(--muted);
-    font: 11px system-ui, sans-serif;
-}
-.grid-line { stroke: var(--line); stroke-width: 1; }
-.bar { fill: var(--accent); }
-.bar-hit { fill: transparent; cursor: default; }
-.bar-hit:hover + .bar, .bar.active { opacity: 0.75; }
-
-.kb .kb-key:hover { stroke: var(--ink); stroke-width: 1.5; }
-
-.tip {
-    position: absolute;
-    pointer-events: none;
-    transform: translate(-50%, calc(-100% - 8px));
-    background: var(--card);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: var(--shadow);
-    padding: 0.4rem 0.6rem;
-    font-size: 0.82rem;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-.tip b { font-weight: 650; }
-.tip .row { display: flex; justify-content: space-between; gap: 1rem; }
-.tip .row span { color: var(--muted); }
-
-/* ---- the games' own statistics (shared/stats.js, shared/statviz.js) ---- */
-.game-stats { display: flex; flex-direction: column; gap: 1.75rem; }
-.game-stats .stat-block { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
-.game-stats .sub-title {
-    margin: 0;
-    font-size: 0.78rem;
-    font-weight: 650;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted);
-}
-.game-stats select { align-self: flex-start; }
-.stat-note { margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--muted); max-width: 70ch; }
-
-/* The grid and the curve side by side on a wide screen. */
-.stat-pair { display: grid; grid-template-columns: 1fr; gap: 1.75rem; }
-@media (min-width: 980px) {
-    .stat-pair { grid-template-columns: 1fr 1fr; gap: 2rem; }
-}
-
-/* Tiles: the all-time value, the label, and today's value under them. */
-.game-stats .stats { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.75rem; }
-.game-stats .stat {
-    align-items: flex-start;
-    gap: 0.1rem;
-    padding: 0.85rem 1rem 0.75rem;
-    background: color-mix(in srgb, var(--bg) 70%, transparent);
-    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-    border-radius: 14px;
-}
-.game-stats .stat .value { font-size: 1.65rem; font-weight: 650; letter-spacing: -0.01em; line-height: 1.15; }
-.game-stats .stat .label { font-size: 0.78rem; }
-.stat .today {
+/* The bar of games: it sticks to the top of the window. */
+.game-nav {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 10;
     display: flex;
     gap: 0.4rem;
-    margin-top: 0.45rem;
-    padding-top: 0.4rem;
-    border-top: 1px solid var(--line);
-    width: 100%;
-    font-size: 0.75rem;
-    color: var(--muted);
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0.4rem;
+    border-radius: 999px;
+    background: var(--glass-card, var(--card));
+    -webkit-backdrop-filter: var(--glass-blur, none);
+    backdrop-filter: var(--glass-blur, none);
+    border: 1px solid var(--glass-edge, var(--line));
+    box-shadow: var(--glass-glow, 0 0 #0000), var(--shadow);
 }
-.stat .today b { margin-left: auto; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
-
-/* Charts */
-.stat-chart { position: relative; width: 100%; }
-.stat-chart svg { display: block; overflow: visible; }
-.stat-label { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
-.stat-count { fill: var(--ink); font-weight: 600; pointer-events: none; }
-.stat-axis text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.stat-axis .domain, .stat-axis line { stroke: var(--line); }
-.stat-grid-lines line { stroke: var(--line); stroke-opacity: 0.8; }
-.stat-grid-lines text { transform: translateX(-4px); }
-.stat-ok-axis text { fill: var(--hit); }
-.stat-mark { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
-.stat-avg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
-.stat-ok { fill: none; stroke: var(--hit); stroke-width: 1.75; stroke-dasharray: 5 4; stroke-linecap: round; }
-.stat-dot { fill: var(--muted); opacity: 0.3; }
-.stat-hit { fill: var(--hit); stroke: var(--card); stroke-width: 1.5; }
-.stat-miss { fill: var(--wrong); stroke: var(--card); stroke-width: 1.5; }
-.stat-rule { stroke: var(--muted); stroke-width: 1; opacity: 0.5; }
-.stat-focus { fill: var(--accent); stroke: var(--card); stroke-width: 2; pointer-events: none; }
-.stat-focus-ok { fill: var(--hit); }
-.stat-curve .stat-focus { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.stat-overlay { fill: transparent; cursor: crosshair; }
-.stat-cell { transition: filter 0.12s; }
-.stat-cell:hover { filter: brightness(0.85) saturate(1.2); }
-.stat-lesson { stroke: var(--ink); stroke-width: 1.5; }
-.stat-smooth { width: 100%; max-width: 240px; accent-color: var(--accent); }
-.stat-chart .tip { z-index: 5; }
-.stat-chart .tip b { display: block; margin-bottom: 0.15rem; }
-.tip-row { display: flex; align-items: center; gap: 0.45rem; }
-.tip-label { display: inline-block; color: var(--muted); }
-.tip-label::first-letter { text-transform: uppercase; }
-.tip-value { margin-left: auto; padding-left: 0.9rem; font-weight: 600; }
-.tip-swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.stat-calendar, .stat-matrix { overflow-x: auto; }
+.game-nav a {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex: none;
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+    color: var(--muted);
+    font-weight: 550;
+    font-size: 0.9rem;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+.game-nav a::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--game, var(--accent));
+}
+.game-nav a:hover { color: var(--ink); background: color-mix(in srgb, var(--game, var(--accent)) 10%, transparent); }
+.game-nav a.active { color: var(--ink); background: color-mix(in srgb, var(--game, var(--accent)) 18%, transparent); }
+/* A section that a link opens stops under the bar. */
+section[data-game] { scroll-margin-top: 4.5rem; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+}
 
 /* A narrow screen: the buttons of the top bar go to a second row. */
 @media (max-width: 600px) {

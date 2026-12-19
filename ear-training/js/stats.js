@@ -11,7 +11,7 @@ import { confusionMatrix, statBlock } from "../../shared/statviz.js";
 
 register("ear-training", {
     render(el, attempts, log) {
-        if (!itemStats(el, attempts, log, { rowOf: intervalRow, value: (a) => a.duration, texts: {
+        if (!itemStats(el, attempts, log, { settings: { largest: t("Largest interval"), direction: t("Direction"), clef: t("Clef") }, rowOf: intervalRow, value: (a) => a.duration, texts: {
                 trendNote: t("Each grey dot is one interval. The solid line shows the mean time. The dashed line shows the share of clean attempts. The slider sets the number of attempts in the mean."),
                 count: t("Intervals"),
                 clean: t("Intervals without a mistake"),

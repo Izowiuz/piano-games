@@ -85,4 +85,40 @@ loadHandlers(new URL("../../", import.meta.url)).then(() => renderAll((game) => 
     el.className = "game-stats";
     section.appendChild(el);
     return el;
-}, $("overview")));
+}, $("overview"))).then(() => {
+    // A link from a game (stats/#<game>) goes to its section once it is drawn.
+    const target = location.hash && document.getElementById(location.hash.slice(1));
+    if (target) target.scrollIntoView({ behavior: "instant" });
+    markGame();
+});
+
+// ---- the bar of games: a link to each game's section ----
+
+// The bar sticks under the top of the window. The link of the section in
+// view is marked. The links take the names from the section titles.
+function gameNav() {
+    const nav = $("game-nav");
+    const links = new Map();
+    for (const section of document.querySelectorAll("section[data-game]")) {
+        const game = section.dataset.game;
+        section.id = game;
+        const a = document.createElement("a");
+        a.href = `#${game}`;
+        a.dataset.game = game;
+        a.textContent = section.querySelector(".card-title").textContent;
+        nav.appendChild(a);
+        links.set(section, a);
+    }
+    // The section in view: the last one whose top is above the bar's bottom.
+    const mark = () => {
+        const line = nav.getBoundingClientRect().bottom + 32;
+        let current = null;
+        for (const section of links.keys()) if (section.getBoundingClientRect().top <= line) current = section;
+        for (const [section, a] of links) a.classList.toggle("active", section === current);
+    };
+    addEventListener("scroll", mark, { passive: true });
+    addEventListener("resize", mark);
+    mark();
+    return mark;
+}
+const markGame = gameNav();

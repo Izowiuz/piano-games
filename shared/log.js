@@ -78,7 +78,7 @@ const FLAG_CONTROL = 64;
 const CONTROLS = new Set([64, 66, 67]);
 const CONTROL_STEP = 8;          // a smaller pedal move is not kept (64 crossings are)
 // Shared settings that change what the player sees or hears.
-const SHARED_KEYS = ["names", "keyLabels", "onScreenKeyboard", "keyboardSound", "wrongSound", "language"];
+const SHARED_KEYS = ["names", "keyLabels", "onScreenKeyboard", "keyboardSize", "keyboardSound", "wrongSound", "language"];
 const CHUNK = 65520;             // bytes in a chunk: whole rows of both tables
 const DB_NAME = "piano-games-log";
 const DB_VERSION = 1;

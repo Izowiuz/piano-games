@@ -12,6 +12,7 @@ register("sight-reading", {
     render(el, attempts, log) {
         const names = effective("sight-reading").names ?? "en";
         itemStats(el, attempts, log, {
+            settings: { key: t("Key"), minorForm: t("Minor scale"), clef: t("Clef"), interval: t("Largest interval"), beats: t("Time signature"), measures: t("Measures per line"), shortest: t("Shortest note"), ranges: t("Range") },
             rowOf(a) {
                 const [clef, id, notes] = (a.item ?? "").split("|");
                 const key = KEYS.find((k) => k.id === id);

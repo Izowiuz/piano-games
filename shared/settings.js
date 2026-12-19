@@ -43,12 +43,14 @@ export const DEFAULTS = {
     wrongSound: "off",       // "on" or "off"
     onScreenKeyboard: "on",  // "on" or "off"
     keyLabels: "c",          // "off", "c" (C keys only) or "all"
+    keyboardSize: "auto",    // "auto" (the notes of the task), "49", "61", "76" or "88" keys
     keyboardSound: "on",     // "on": the on-screen keyboard plays; "midi": the MIDI device too; "off"
     theme: "light",
     cursorOpacity: 0.35,
     cursorWidth: 3,          // staff units: 10 = one staff space
     staffSize: 100,          // percent of the stage width
     staffLineWidth: 1.3,     // staff units
+    pageWidth: "normal",     // "normal" (at most 1200 px) or "wide" (the window): games with a long staff
 };
 
 // Keys that "Reset appearance" removes.

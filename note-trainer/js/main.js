@@ -3,7 +3,7 @@ import { nameOf, whiteKeys } from "../../shared/notes.js";
 import { Staff, CLEF_LIMITS } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer, statsPanel } from "../../shared/ui.js";
 import { spelledName } from "../../shared/spelling.js";
 import { record } from "../../shared/history.js";
 import * as log from "../../shared/log.js";
@@ -202,6 +202,7 @@ for (const row of document.querySelectorAll(".range")) {
 
 
 settingsDrawer($("settings"), $("toggle-settings"));
+statsPanel($("toggle-stats"));
 // The key list, named in the note names in use.
 function showKeys() {
     const sel = $("key");

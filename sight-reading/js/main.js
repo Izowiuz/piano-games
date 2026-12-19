@@ -3,7 +3,7 @@ import { nameOf, whiteKeys } from "../../shared/notes.js";
 import { Staff, CLEF_LIMITS } from "../../shared/staff.js";
 import { useAppearance, effective } from "../../shared/settings.js";
 import { wrongClick } from "../../shared/sound.js";
-import { segmented, namesField, midiField, screenKeyboard, settingsDrawer } from "../../shared/ui.js";
+import { segmented, namesField, midiField, screenKeyboard, settingsDrawer, statsPanel, pageWidthField } from "../../shared/ui.js";
 import { makeLine } from "./melody.js";
 import { makeMeasure, SHORTEST } from "./rhythm.js";
 import { record } from "../../shared/history.js";
@@ -351,6 +351,8 @@ for (const row of document.querySelectorAll(".range")) {
 
 
 settingsDrawer($("settings"), $("toggle-settings"));
+statsPanel($("toggle-stats"));
+pageWidthField($("page-width-field"), GAME_ID);
 // The key list, named in the note names in use; "random" first.
 function showKeys() {
     const sel = $("key");

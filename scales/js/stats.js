@@ -14,6 +14,7 @@ register("scales", {
     render(el, attempts, log) {
         const names = effective("scales").names ?? "en";
         itemStats(el, attempts, log, {
+            settings: { hands: t("Hands"), motion: t("Motion"), octaves: t("Octaves"), fingering: t("Fingering") },
             rowOf(a) {
                 const [id, form] = (a.item ?? "").split("-");
                 const key = KEYS.find((k) => k.id === id);

@@ -41,7 +41,6 @@ const VOLTA_HOOK = 1.4;
 const FADE = 1.5;           // staff spaces: the notes fade in and out at the edges (line)
 
 // line
-const LINE_PX = 11.5;       // the size of a staff space at 100 % staff size
 const SPREAD = 1.1;         // the measures get this much more than their least room
 const CURSOR_AT = 0.3;      // the cursor's place, a part of the width right of the header
 
@@ -108,6 +107,8 @@ function into(staff, g, fn) {
 }
 
 const staffScale = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--staff-scale")) || 1;
+// The staff space in px at 100 %, the same as in the other games (common.css --staff-px).
+const staffSpacePx = () => 10 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--staff-px")) || 1.5);
 
 export class ScoreView {
     // lineSvgs: two <svg> elements, the upper and the lower staff of the line
@@ -433,7 +434,7 @@ export class ScoreView {
         if (!force && px === this.px && (this.mode === "line" || pxH === this.pxH)) return;
         this.px = px;
         this.pxH = pxH;
-        const unit = (this.mode === "pages" ? PAGE_PX : LINE_PX) * staffScale();
+        const unit = (this.mode === "pages" ? PAGE_PX : staffSpacePx()) * staffScale();
         this.width = px / unit;
         if (this.mode === "line") {
             const vb = `0 ${-EXTRA_TOP * S} ${this.width * S} ${STAFF_HEIGHT + (EXTRA_TOP + EXTRA) * S}`;

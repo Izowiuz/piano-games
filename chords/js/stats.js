@@ -9,6 +9,7 @@ import { itemStats } from "../../shared/itemstats.js";
 register("chords", {
     render(el, attempts, log) {
         itemStats(el, attempts, log, {
+            settings: { types: t("Chord types"), source: t("Chords from"), key: t("Key"), minorForm: t("Minor scale"), inversions: t("Inversions"), show: t("Show"), hint: t("Keyboard hint") },
             rowOf(a) {
                 const symbol = (a.item ?? "").split(":").slice(1).join(":");
                 return symbol ? { key: symbol, label: symbol, order: symbol } : null;

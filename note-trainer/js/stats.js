@@ -26,6 +26,7 @@ register("note-trainer", {
     render(el, attempts, log) {
         const names = effective("note-trainer").names ?? "en";
         const res = itemStats(el, attempts, log, {
+            settings: { pool: t("Notes"), key: t("Key"), minorForm: t("Minor scale"), clef: t("Clef"), ranges: t("Range") },
             rowOf(a) {
                 const [clef, pitch] = (a.item ?? "").split(":");
                 const p = parsePitch(pitch);
@@ -46,7 +47,7 @@ register("note-trainer", {
         });
         if (!res) return;
 
-        // The keyboard: each key colored by its last attempts (both clefs).
+        // The keyboard of 88 keys: each key colored by its last attempts (both clefs).
         const keys = new Map();
         for (const r of res.rows) {
             if (!keys.has(r.midi)) keys.set(r.midi, []);
@@ -54,7 +55,8 @@ register("note-trainer", {
         }
         const block = statBlock(el, t("Last attempts of each key"), t("The color of a key shows its last 5 attempts."));
         const kb = new Keyboard(block.body);
-        kb.setRange(Math.min(...keys.keys()), Math.max(...keys.keys()));
+        // The whole piano: A0 to C8 (88 keys).
+        kb.setRange(21, 108, true);
         for (const [midi, list] of keys) {
             const recent = [...list].sort((a, b) => a.start - b.start).slice(-RECENT);
             kb.setFill(midi, res.scale.color(median(recent), recent.every((p) => p.ok)));

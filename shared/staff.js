@@ -112,6 +112,8 @@ export class Staff {
         const height = 2 * MARGIN + clefs.length * 4 * S + (clefs.length - 1) * GAP;
         const view = Math.max(width, opts.viewWidth ?? 0);
         this.svg.setAttribute("viewBox", `${-((view - width) / 2) * S} 0 ${view * S} ${height}`);
+        // The size on screen: --staff-px per unit in every game (common.css).
+        this.svg.style.setProperty("--view-w", String(view * S));
         clefs.forEach((clef, i) => {
             const top = MARGIN + i * (4 * S + GAP);
             this.top[clef] = top;

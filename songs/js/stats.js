@@ -14,6 +14,7 @@ register("songs", {
     render(el, attempts, log) {
         const names = new Map(log.songs.map((s) => [s.hash, s.name]));
         itemStats(el, attempts, log, {
+            settings: { mode: t("Mode"), bpm: t("Tempo"), fingering: t("Fingering") },
             rowOf(a) {
                 const m = /^(\w+):(\d+)-(\d+):(\w+)$/.exec(a.item ?? "");
                 if (!m) return null;

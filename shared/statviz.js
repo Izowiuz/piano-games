@@ -10,7 +10,9 @@
 import { effective } from "./settings.js";
 import { t } from "./i18n.js";
 
-const d3 = globalThis.d3;
+// D3 is read when a chart draws: a game page loads it only when its
+// statistics panel opens (ui.js statsPanel).
+let d3 = globalThis.d3;
 const NS = "http://www.w3.org/2000/svg";
 // The labels of the values in the tooltips.
 const TIP = {
@@ -67,6 +69,7 @@ export function speedScale(times) {
 const seconds = (ms) => `${+(ms / 1000).toFixed(1)} s`;
 const hoursMinutes = (min) => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 const dateShort = (ms) => new Date(ms).toLocaleDateString(lang(), { day: "numeric", month: "short" });
+const timeShort = (ms) => new Date(ms).toLocaleTimeString(lang(), { hour: "2-digit", minute: "2-digit" });
 const dateLong = (ms) => new Date(ms).toLocaleDateString(lang(), { weekday: "short", day: "numeric", month: "long", year: "numeric" });
 const dateTime = (ms) => new Date(ms).toLocaleString(lang(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -79,11 +82,12 @@ function responsive(parent, cls, draw) {
         const w = Math.round(holder.clientWidth);
         if (!w || w === last) return;
         last = w;
+        d3 = globalThis.d3;
         holder.replaceChildren();
         draw(holder, w);
     };
     new ResizeObserver(run).observe(holder);
-    requestAnimationFrame(run);
+    run();
     return holder;
 }
 
@@ -130,7 +134,10 @@ function dateAxis(g, x, points, width) {
     const n = points.length;
     const count = Math.max(2, Math.floor(width / 110));
     const idx = [...new Set(d3.range(count).map((k) => Math.round(k * (n - 1) / (count - 1))))];
-    g.call(d3.axisBottom(x).tickValues(idx).tickFormat((i) => dateShort(points[i].start)).tickSizeOuter(0));
+    // All in about one day: the hour instead of the date.
+    const oneDay = points[n - 1].start - points[0].start < 36 * 3600e3;
+    const label = (i) => (oneDay ? timeShort(points[i].start) : dateShort(points[i].start));
+    g.call(d3.axisBottom(x).tickValues(idx).tickFormat(label).tickSizeOuter(0));
 }
 
 // The index of the point nearest to the pointer.
@@ -345,8 +352,10 @@ export function calendar(parent, minutes, lessonDays) {
 // The main chart of a game: x the attempt number, the value (ms, left
 // axis) and the share of clean attempts (%, right axis), both as moving
 // means over `smooth` attempts; faint dots are the single values. marks:
-// lesson times, as in itemCurve.
-export function trendChart(parent, points, smooth, marks = []) {
+// lesson times, as in itemCurve. changes: Map index -> [[label, before,
+// after]], the changes of the game settings at that point (a colored line
+// before the point; a hover near it lists the changes).
+export function trendChart(parent, points, smooth, marks = [], changes = new Map()) {
     return responsive(parent, "stat-trend", (holder, width) => {
         if (points.length < 2) return;
         const height = 260;
@@ -371,6 +380,10 @@ export function trendChart(parent, points, smooth, marks = []) {
             .call((g) => g.select(".domain").remove());
         dateAxis(svg.append("g").attr("class", "stat-axis").attr("transform", `translate(0,${height - m.b})`), x, points, width);
         lessonLines(svg, x, points, marks, m.t, height - m.b);
+        const changeX = new Map([...changes.keys()].map((i) => [i, (x(i - 1) + x(i)) / 2]));
+        for (const xc of changeX.values()) {
+            svg.append("line").attr("class", "stat-change").attr("x1", xc).attr("x2", xc).attr("y1", m.t).attr("y2", height - m.b);
+        }
 
         svg.append("g").selectAll("circle").data(points).join("circle")
             .attr("class", "stat-dot").attr("r", 2)
@@ -391,6 +404,16 @@ export function trendChart(parent, points, smooth, marks = []) {
         svg.append("rect").attr("class", "stat-overlay").attr("x", m.l).attr("y", m.t)
             .attr("width", width - m.l - m.r).attr("height", height - m.t - m.b)
             .on("pointermove", function (event) {
+                const [px] = d3.pointer(event, this.ownerSVGElement);
+                for (const [ci, xc] of changeX) {
+                    if (Math.abs(px - xc) > 6) continue;
+                    rule.style("display", "none");
+                    fv.style("display", "none");
+                    fo.style("display", "none");
+                    tip.show(xc, m.t, dateTime(points[ci].start),
+                        changes.get(ci).map(([label, before, after]) => ["var(--change)", label, `${before} → ${after}`]));
+                    return;
+                }
                 const i = nearest(x, n, event, this);
                 const xi = x(i);
                 rule.style("display", null).attr("x1", xi).attr("x2", xi);

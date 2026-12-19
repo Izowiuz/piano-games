@@ -103,6 +103,21 @@ export function namesField(field, gameId, onChange) {
     update();
 }
 
+// The "Page width" field of a game with a long staff: "wide" lets the page
+// (top bar and layout) take the whole window, so a long staff keeps its
+// size.
+export function pageWidthField(field, gameId) {
+    const value = () => settings.effective(gameId).pageWidth;
+    const show = segmented(field.querySelector(".seg"), value, (v) => settings.set(gameId, "pageWidth", v));
+    const apply = () => {
+        const wide = value() === "wide";
+        for (const el of document.querySelectorAll(".topbar, .layout")) el.classList.toggle("wide", wide);
+        show();
+    };
+    settings.onChange(apply);
+    apply();
+}
+
 // The "MIDI input" field of a game: opens MIDI and keeps the selected input
 // in step with the settings. Calls onNote(midi, on, time) like MidiIn.
 // opts: {unsupported, noInput} error elements, onSelect() after the input
@@ -166,15 +181,39 @@ export function screenKeyboard(container, gameId, onNote, opts = {}) {
             onNote(midi, on, time);
         },
     });
+    // "Keyboard size": the game asks for the range of its task; a fixed size
+    // shows that piano instead, widened if the task goes beyond it.
+    const setRange = kb.setRange.bind(kb);
+    let want = null;   // the range the game asked for: [lo, hi, exact]
+    const applySize = () => {
+        if (!want) return;
+        const size = KEYBOARD_SIZES[settings.effective(gameId).keyboardSize];
+        if (!size) return setRange(...want);
+        const [lo, hi] = [Math.min(size[0], want[0]), Math.max(size[1], want[1])];
+        setRange(lo, hi, lo === size[0] && hi === size[1]);
+    };
+    kb.setRange = (lo, hi, exact = false) => {
+        want = [lo, hi, exact];
+        applySize();
+    };
     const apply = () => {
         const v = settings.effective(gameId);
         container.hidden = v.onScreenKeyboard !== "on";
         kb.setLabels(v.keyLabels, v.names);
+        applySize();
     };
     settings.onChange(apply);
     apply();
     return kb;
 }
+
+// The fixed sizes of "Keyboard size": the lowest and the highest key.
+const KEYBOARD_SIZES = {
+    49: [36, 84],    // C2..C6
+    61: [36, 96],    // C2..C7
+    76: [28, 103],   // E1..G7
+    88: [21, 108],   // A0..C8
+};
 
 // The settings panel as a drawer over the game: the button opens and closes
 // it, Esc and a click outside close it. It starts closed and takes no room
@@ -198,4 +237,49 @@ export function settingsDrawer(panel, button) {
         if (panel.contains(e.target) || button.contains(e.target)) return;
         show(false);
     }, true);
+}
+
+// The statistics of this game (the game of <html data-game>) in a wide
+// drawer over the game, opened by the button like the settings drawer. The
+// statistics code, its styles and D3 load at the first opening; each
+// opening reads the log again, so the panel shows the attempts just played.
+export function statsPanel(button) {
+    const game = document.documentElement.dataset.game;
+    const root = new URL("../", import.meta.url);
+    const panel = document.createElement("aside");
+    panel.className = "settings card stats-panel";
+    const body = document.createElement("div");
+    body.className = "game-stats";
+    panel.appendChild(body);
+    (document.querySelector(".layout") ?? document.body).appendChild(panel);
+    settingsDrawer(panel, button);
+
+    let ready = null;
+    const load = () => ready ??= Promise.all([
+        new Promise((resolve, reject) => {
+            if (globalThis.d3) return resolve();
+            const s = document.createElement("script");
+            s.src = new URL("vendor/d3/d3.min.js", root).href;
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+        }),
+        new Promise((resolve) => {
+            const l = document.createElement("link");
+            l.rel = "stylesheet";
+            l.href = new URL("shared/stats.css", root).href;
+            l.onload = l.onerror = resolve;
+            document.head.appendChild(l);
+        }),
+        import(new URL(`${game}/js/stats.js`, root).href),
+    ]).then(() => import("./stats.js"));
+
+    button.addEventListener("click", async () => {
+        if (!panel.classList.contains("open")) return;
+        const stats = await load();
+        await log.settled();
+        const data = stats.decode(await log.readAll());
+        body.replaceChildren();
+        stats.handlerOf(game)?.render(body, data.attempts.filter((a) => a.game === game), data);
+    });
 }

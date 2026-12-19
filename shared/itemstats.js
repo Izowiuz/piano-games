@@ -5,6 +5,9 @@
 // its texts.
 
 import { t } from "./i18n.js";
+import { KEYS, keyName } from "./keys.js";
+import { nameOf } from "./notes.js";
+import { effective } from "./settings.js";
 import { speedScale, progressGrid, itemCurve, htmlEl, statBlock, tiles, trendChart, smoothSlider, localDay } from "./statviz.js";
 
 // The labels of the tiles and of the main chart.
@@ -14,7 +17,60 @@ export const LABELS = {
     empty: t("This game has no data yet. Play the game to see its statistics."),
     trendTitle: t("Speed and accuracy"),
     trendNote: t("Each grey dot is one attempt. The solid line shows the mean time. The dashed line shows the share of clean attempts. The slider sets the number of attempts in the mean."),
+    lessonNote: t("A dashed line shows a lesson."),
+    changeNote: t("A colored line shows a change of the game settings."),
 };
+
+// A setting value as the settings panel shows it: a key by its name, a
+// range by its notes, a word as on its button.
+const WORDS = { rh: "right", lh: "left" };
+function settingText(name, v, names) {
+    if (v === null || v === undefined) return "–";
+    if (name === "key") {
+        const key = KEYS.find((k) => k.id === v);
+        return key ? keyName(key, names) : t(String(v));
+    }
+    if (Array.isArray(v)) return v.map((m) => (typeof m === "number" ? nameOf(m, names) : String(m))).join("–");
+    if (typeof v === "number") return String(v);
+    return t(WORDS[v] ?? String(v));
+}
+
+// The changes of the settings between attempts. labels: {setting: label};
+// a setting that is an object (ranges) gives one entry per part, labeled
+// with the part ("Range (treble)"). Returns Map index -> [[label, before,
+// after]] for the points (oldest first) whose settings differ from the
+// point before.
+function settingChanges(points, labels, names) {
+    const out = new Map();
+    if (!labels) return out;
+    const flat = (settings) => {
+        const f = new Map();
+        for (const [k, label] of Object.entries(labels)) {
+            const v = settings?.[k];
+            if (v && typeof v === "object" && !Array.isArray(v)) {
+                for (const [sub, sv] of Object.entries(v)) f.set(`${k}.${sub}`, [`${label} (${t(sub)})`, k, sv]);
+            } else {
+                f.set(k, [label, k, v]);
+            }
+        }
+        return f;
+    };
+    let before = null;
+    points.forEach((p, i) => {
+        const now = flat(p.attempt.config?.settings);
+        if (before) {
+            const rows = [];
+            for (const [path, [label, k, v]] of now) {
+                const old = before.get(path);
+                if (!old || JSON.stringify(old[2]) === JSON.stringify(v)) continue;
+                rows.push([label, settingText(k, old[2], names), settingText(k, v, names)]);
+            }
+            if (rows.length) out.set(i, rows);
+        }
+        before = now;
+    });
+    return out;
+}
 
 // 1:05 (h:mm) for a duration in ms.
 export const hoursMinutes = (ms) => {
@@ -28,8 +84,10 @@ const seconds = (ms) => (ms / 1000).toFixed(1);
 // opts.texts: {gridTitle, gridNote, curveTitle, curveNote, count (the tile of
 //   the number of attempts), clean (of the attempts without a mistake), best
 //   and average (default: LABELS)}
+// opts.settings: {setting: label} of the game settings that change the
+//   results; a change of one of them is marked on the main chart.
 // Returns {rows, scale} for more blocks of the game, or null without data.
-export function itemStats(el, attempts, log, { rowOf, value, texts }) {
+export function itemStats(el, attempts, log, { rowOf, value, texts, settings = null }) {
     const rows = new Map();
     for (const a of attempts) {
         if (a.status !== "done") continue;
@@ -64,12 +122,18 @@ export function itemStats(el, attempts, log, { rowOf, value, texts }) {
         [texts.clean, clean(all), [LABELS.today, clean(todays)]],
     ]);
 
-    // The main chart: every attempt of the game, smoothed.
-    const trend = statBlock(el, LABELS.trendTitle, texts.trendNote ?? LABELS.trendNote);
+    // The main chart: every attempt of the game, smoothed, with the lessons
+    // and the changes of the settings.
+    const changes = settingChanges(all, settings, effective().names ?? "en");
+    const firstShown = all.length ? all[0].start : 0;
+    const notes = [texts.trendNote ?? LABELS.trendNote];
+    if (lessons.some((m) => m > firstShown)) notes.push(LABELS.lessonNote);
+    if (changes.size) notes.push(LABELS.changeNote);
+    const trend = statBlock(el, LABELS.trendTitle, notes.join(" "));
     const trendHolder = htmlEl("div", "", trend.body);
     const drawTrend = (n) => {
         trendHolder.replaceChildren();
-        trendChart(trendHolder, all, n, lessons);
+        trendChart(trendHolder, all, n, lessons, changes);
     };
     const smooth = Math.min(10, Math.max(1, Math.round(all.length / 10)));
     smoothSlider(trend.body, smooth, 50, drawTrend);
