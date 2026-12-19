@@ -165,6 +165,7 @@ export function midiField(field, gameId, onNote, opts) {
     });
 
     midi.onControl = (cc, value, time) => log.control(cc, value, time);
+    midi.onTransport = opts.onTransport;
 
     select.addEventListener("change", () => {
         settings.set(gameId, "midiInput", select.selectedOptions[0]?.textContent ?? null);

@@ -17,7 +17,7 @@ const TIME_CAP_MS = 10000;          // longest time one note adds to the playing
 // Tempo mode. Times in quarters. A note counts from EARLY before its time to
 // LATE after it; a note not played by then is a miss. The run stops when no
 // key is pressed for IDLE_MEASURES measures; the next note of the cursor
-// starts it again.
+// starts it again. A run over a selected part does not stop in silence.
 const EARLY = 0.3;
 const LATE = 0.35;
 const IDLE_MEASURES = 2;
@@ -411,10 +411,11 @@ function catchUp(q) {
     return moved;
 }
 
-function startRun(time) {
+// adopt: a key started the run (false: the Play button).
+function startRun(time, adopt = true) {
     run = { startPerf: 0, lap: 0, beat: 0, beatLap: 0, lastPress: time };
     run.startPerf = time - moments[pos].pt / quartersPerMs();
-    beginAttempt(true, { at: run.startPerf });
+    beginAttempt(adopt, { at: run.startPerf });
     // The first metronome beat from now on.
     const q = songTime(time);
     run.beat = beats.findIndex((b) => b.pt >= q - 1e-6);
@@ -502,15 +503,20 @@ function placeAtPlay(q) {
 }
 
 // Animation frame while a run is on: closes windows, plays the metronome,
-// stops the run after IDLE_MEASURES quiet measures, moves the cursor.
+// stops the run after IDLE_MEASURES quiet measures (not in a selected part),
+// moves the cursor.
 function tick() {
     if (!run || settings.mode !== "tempo") return;
     const now = performance.now();
     const q = songTime(now);
     const at = placeAtPlay(q);
     view.cursorAt(at.x, at.mi);
+    // A run over a selected part goes on in silence: the player waits for
+    // the part to come round again.
+    const { first, last } = loopRange();
+    const looped = first > 0 || last < song.measures.length - 1;
     const measureMs = song.measures[moments[pos].measure].length / quartersPerMs();
-    if (now - run.lastPress > IDLE_MEASURES * measureMs) {
+    if (!looped && now - run.lastPress > IDLE_MEASURES * measureMs) {
         stopRun();
         clearMoment();
         draw();
@@ -549,7 +555,35 @@ midiField($("midi-field"), GAME_ID, (midi, on, time) => {
 }, {
     unsupported: $("error-unsupported"),
     noInput: $("error-no-input"),
+    onTransport: transport,
 });
+
+// The transport buttons of a control surface. Play starts a tempo run at
+// the cursor and pauses it; Stop goes to the start of the part; Rewind and
+// Forward go one measure back and on, inside the part.
+function transport(action, time) {
+    if (!song || !moments.length) return;
+    const { first, last } = loopRange();
+    const at = moments[pos].measure;
+    if (action === "play") {
+        if (settings.mode !== "tempo") return;
+        if (run) {
+            stopRun();
+            clearMoment();
+            draw();
+        } else {
+            startRun(time, false);
+        }
+    } else if (action === "stop") {
+        seek(first);
+    } else if (action === "rewind") {
+        const prev = moments.findLast((m) => m.measure < at);
+        seek(prev && prev.measure >= first ? prev.measure : first);
+    } else if (action === "forward") {
+        const next = moments.find((m) => m.measure > at);
+        seek(next && next.measure <= last ? next.measure : at);
+    }
+}
 
 // ---- settings panel ----
 

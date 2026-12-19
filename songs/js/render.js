@@ -42,7 +42,7 @@ const FADE = 1.5;           // staff spaces: the notes fade in and out at the ed
 
 // line
 const SPREAD = 1.1;         // the measures get this much more than their least room
-const CURSOR_AT = 0.3;      // the cursor's place, a part of the width right of the header
+const CURSOR_AT = 0.5;      // the cursor's place, a part of the width right of the header
 
 // pages: a system is the upper staff, a gap, the lower staff. Its height
 // comes from what it holds: notes on ledger lines, finger numbers, voltas.

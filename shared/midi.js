@@ -3,6 +3,14 @@
 // time is a performance.now() timestamp in ms. A fourth argument gives the
 // velocity (0 for a Note Off). onControl(controller, value, time), when set,
 // gets each control change (pedals).
+//
+// onTransport(action, time), when set, gets the transport buttons of a
+// control surface in Mackie Control mode (a KeyLab's DAW port, for one):
+// "rewind", "forward", "stop", "play" or "record". They come from the
+// inputs other than the selected one, as Mackie Control sends them as notes
+// 91-95 that a keyboard also has.
+
+const MACKIE_TRANSPORT = { 91: "rewind", 92: "forward", 93: "stop", 94: "play", 95: "record" };
 
 export class MidiIn {
     constructor(onNote, onDevices) {
@@ -39,8 +47,16 @@ export class MidiIn {
 
     attach() {
         for (const input of this.inputs()) {
-            input.onmidimessage = input.id === this.selectedId ? (e) => this.message(e.data, e.timeStamp) : null;
+            input.onmidimessage = input.id === this.selectedId
+                ? (e) => this.message(e.data, e.timeStamp)
+                : (e) => this.transport(e.data, e.timeStamp);
         }
+    }
+
+    // A button press of a Mackie Control transport: Note On, channel 1.
+    transport(data, time) {
+        const action = data[0] === 0x90 && data[2] > 0 ? MACKIE_TRANSPORT[data[1]] : null;
+        if (action) this.onTransport?.(action, time || performance.now());
     }
 
     // time: the event's performance.now() timestamp in ms.
