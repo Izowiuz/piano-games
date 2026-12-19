@@ -47,40 +47,44 @@ export function itemStats(el, attempts, log, { rowOf, value, texts }) {
     const scale = speedScale(list.flatMap((r) => r.list.map((p) => p.v)));
     const lessons = log.marks.filter((m) => m.kind === "lesson").map((m) => m.time);
 
-    // Summary tiles: all time and today (like a profile page).
+    // Summary tiles: each value of all time, and of today under it.
     const all = list.flatMap((r) => r.list).sort((a, b) => a.start - b.start);
     const today = localDay(Date.now());
+    const todays = all.filter((p) => localDay(p.start) === today);
     // Time: every attempt of the game (also skipped and aborted ones).
-    const summary = (points, title, onlyToday) => {
-        const time = attempts.filter((a) => !onlyToday || localDay(a.start) === today).reduce((s, a) => s + a.duration, 0);
-        const b = statBlock(el, title, "");
-        tiles(b.body, [
-            [LABELS.time, hoursMinutes(time)],
-            [texts.count, String(points.length)],
-            [texts.best ?? LABELS.best, points.length ? seconds(Math.min(...points.map((p) => p.v))) : "–"],
-            [texts.average ?? LABELS.average, points.length ? seconds(points.reduce((s, p) => s + p.v, 0) / points.length) : "–"],
-            [texts.clean, points.length ? Math.round(100 * points.filter((p) => p.ok).length / points.length) + "%" : "–"],
-        ]);
-    };
-    summary(all, LABELS.allTime, false);
-    summary(all.filter((p) => localDay(p.start) === today), LABELS.today, true);
+    const time = (onlyToday) => hoursMinutes(attempts.filter((a) => !onlyToday || localDay(a.start) === today).reduce((s, a) => s + a.duration, 0));
+    const best = (points) => (points.length ? seconds(Math.min(...points.map((p) => p.v))) : "–");
+    const average = (points) => (points.length ? seconds(points.reduce((s, p) => s + p.v, 0) / points.length) : "–");
+    const clean = (points) => (points.length ? Math.round(100 * points.filter((p) => p.ok).length / points.length) + "%" : "–");
+    tiles(statBlock(el, "", "").body, [
+        [LABELS.time, time(false), [LABELS.today, time(true)]],
+        [texts.count, String(all.length), [LABELS.today, String(todays.length)]],
+        [texts.best ?? LABELS.best, best(all), [LABELS.today, best(todays)]],
+        [texts.average ?? LABELS.average, average(all), [LABELS.today, average(todays)]],
+        [texts.clean, clean(all), [LABELS.today, clean(todays)]],
+    ]);
 
     // The main chart: every attempt of the game, smoothed.
     const trend = statBlock(el, LABELS.trendTitle, texts.trendNote ?? LABELS.trendNote);
     const trendHolder = htmlEl("div", "", trend.body);
     const drawTrend = (n) => {
         trendHolder.replaceChildren();
-        trendChart(trendHolder, all, n);
+        trendChart(trendHolder, all, n, lessons);
     };
     const smooth = Math.min(10, Math.max(1, Math.round(all.length / 10)));
     smoothSlider(trend.body, smooth, 50, drawTrend);
     drawTrend(smooth);
 
-    const grid = statBlock(el, texts.gridTitle, texts.gridNote);
-    progressGrid(grid.body, list.map((r) => ({ label: r.label, cells: r.list.map((p) => ({ color: scale.color(p.v, p.ok) })) })));
+    // The grid and the curve side by side on a wide screen.
+    const pair = htmlEl("div", "stat-pair", el);
+    const grid = statBlock(pair, texts.gridTitle, texts.gridNote);
+    progressGrid(grid.body, list.map((r) => ({
+        label: r.label,
+        cells: r.list.map((p) => ({ color: scale.color(p.v, p.ok), v: p.v, ok: p.ok, start: p.start })),
+    })));
 
     // The curve of one row; at first the slowest one.
-    const curve = statBlock(el, texts.curveTitle, texts.curveNote);
+    const curve = statBlock(pair, texts.curveTitle, texts.curveNote);
     const pick = htmlEl("select", "select", curve.body);
     for (const r of list) {
         const o = htmlEl("option", "", pick);

@@ -31,3 +31,12 @@ another name.
 
 The original readme of the samples is
 [sounds/piano/README.txt](sounds/piano/README.txt).
+
+## D3 (chart library)
+
+- **Files:** `vendor/d3/d3.min.js`
+- **Author:** Mike Bostock
+- **License:** ISC, full text in [vendor/d3/LICENSE](vendor/d3/LICENSE)
+- **Source:** the npm package `d3`, version 7.9.2, <https://d3js.org>
+- **Changes:** none
+- **Use:** the charts on the statistics page

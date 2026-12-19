@@ -9,8 +9,7 @@
 
 import * as log from "./log.js";
 import { tiles, calendar, statBlock, localDay } from "./statviz.js";
-import { hoursMinutes } from "./itemstats.js";
-import { effective } from "./settings.js";
+import { hoursMinutes, LABELS } from "./itemstats.js";
 import { t } from "./i18n.js";
 
 // The labels of the overview.
@@ -125,13 +124,14 @@ export function renderOverview(el, data) {
         const d = localDay(a.start);
         minutes.set(d, (minutes.get(d) ?? 0) + a.duration / 60000);
     }
+    const today = data.attempts.filter((a) => localDay(a.start) === localDay(Date.now()));
     tiles(statBlock(el, "", "").body, [
-        [OVERVIEW.time, hoursMinutes(data.attempts.reduce((s, a) => s + a.duration, 0))],
+        [OVERVIEW.time, hoursMinutes(data.attempts.reduce((s, a) => s + a.duration, 0)),
+            [LABELS.today, hoursMinutes(today.reduce((s, a) => s + a.duration, 0))]],
         [OVERVIEW.days, String(minutes.size)],
     ]);
     const lessons = new Set(data.marks.filter((m) => m.kind === "lesson").map((m) => localDay(m.time)));
-    const lang = effective().language === "pl" ? "pl" : "en";
-    calendar(statBlock(el, OVERVIEW.calendarTitle, OVERVIEW.calendarNote).body, minutes, lessons, { lang });
+    calendar(statBlock(el, OVERVIEW.calendarTitle, OVERVIEW.calendarNote).body, minutes, lessons);
 }
 
 // Reads the log, draws the overview into overviewEl (if any) and gives
